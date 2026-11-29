@@ -1,0 +1,914 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<style>/* site-only reset; the preview build swaps this for its own */
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<!-- PAGE START -->
+<title>Wildcats JV Calendar Fundraiser</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Pick a date on a West Lake Wildcats JV baseball player's calendar and give that day's amount.">
+<meta property="og:title" content="Wildcats JV Baseball Calendar Fundraiser">
+<meta property="og:description" content="Pick a date on a player's calendar and give that day's amount. Day 12 is $12.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&family=Graduate&family=Yellowtail&display=swap">
+
+<script>
+/* ===== SETTINGS =========================================================
+   scriptUrl: paste the Google Apps Script "Web app" URL here (it ends in /exec).
+              Leave it empty to run the page as a preview with sample dates.
+   siteUrl:   optional. The public address of this page, used for share links
+              and QR codes. Leave empty to use the address in the browser.
+   ===================================================================== */
+window.FUNDRAISER_CONFIG = {
+  scriptUrl: "",
+  siteUrl: ""
+};
+</script>
+
+<style>
+/* Layout: ballpark program. Crimson masthead, black scoreboard strip, lineup cards,
+   then a 7-across date board per player with a sticky "your picks" bar. */
+:root{
+  --bg:#F3F3F5; --surface:#FFFFFF; --ink:#18151B; --muted:#5F5B66; --line:#DCD9E0;
+  --accent:#A3172D; --accent-ink:#A3172D; --on-accent:#FFFFFF; --accent-soft:#F8E4E7;
+  --hero-a:#A0172C; --hero-b:#560A17; --on-hero:#FFFFFF; --hero-muted:#F4CBD1;
+  --board:#151216; --board-ink:#F6F4F7; --board-label:#FF8496; --board-line:#332D36; --track:#3A343D;
+  --taken-bg:#EAE8ED; --taken-ink:#8C8792; --hatch:#DCD8E0;
+  --wood:#D2A36A; --plate:#FFFFFF; --plate-edge:#18151B;
+  --ok:#17784A; --warn-soft:#FFF3D6; --warn-ink:#6E4C00;
+  --qr-bg:#FFFFFF;
+  --font-display:"Graduate","Rockwell","Georgia",serif;
+  --font-script:"Yellowtail","Brush Script MT","Segoe Script",cursive;
+  --font-cond:"Barlow Condensed","Arial Narrow","Helvetica Neue",sans-serif;
+  --font-body:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --radius:12px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0F0D10; --surface:#1A171C; --ink:#F2F0F4; --muted:#A6A1AC; --line:#2F2B33;
+    --accent:#C42039; --accent-ink:#FF7488; --on-accent:#FFFFFF; --accent-soft:#3A131A;
+    --hero-a:#8E1427; --hero-b:#3B0710; --on-hero:#FFFFFF; --hero-muted:#F0BCC4;
+    --board:#060507; --board-ink:#F6F4F7; --board-label:#FF7488; --board-line:#2B262E; --track:#302B33;
+    --taken-bg:#1F1C22; --taken-ink:#6E6974; --hatch:#29252C;
+    --wood:#C2925A; --plate:#F4F2F5; --plate-edge:#060507;
+    --ok:#4CC28A; --warn-soft:#2E2510; --warn-ink:#F2C766;
+    --qr-bg:#FFFFFF;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0F0D10; --surface:#1A171C; --ink:#F2F0F4; --muted:#A6A1AC; --line:#2F2B33;
+  --accent:#C42039; --accent-ink:#FF7488; --on-accent:#FFFFFF; --accent-soft:#3A131A;
+  --hero-a:#8E1427; --hero-b:#3B0710; --on-hero:#FFFFFF; --hero-muted:#F0BCC4;
+  --board:#060507; --board-ink:#F6F4F7; --board-label:#FF7488; --board-line:#2B262E; --track:#302B33;
+  --taken-bg:#1F1C22; --taken-ink:#6E6974; --hatch:#29252C;
+  --wood:#C2925A; --plate:#F4F2F5; --plate-edge:#060507;
+  --ok:#4CC28A; --warn-soft:#2E2510; --warn-ink:#F2C766;
+  --qr-bg:#FFFFFF;
+  color-scheme:dark;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3{text-wrap:balance}
+a{color:var(--accent-ink)}
+.wrap{max-width:980px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* ---------- masthead ---------- */
+.hero{background:radial-gradient(130% 160% at 12% 0%,var(--hero-a) 0%,var(--hero-b) 70%);color:var(--on-hero);margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 26px);padding-bottom:26px}
+.hero-in{display:flex;align-items:center;gap:18px 22px}
+.plate{width:104px;height:104px;flex:none;overflow:visible}
+.plate .bat{fill:var(--wood)}
+.plate .plate-shape{fill:var(--plate);stroke:var(--plate-edge);stroke-width:4;stroke-linejoin:round}
+.plate .plate-text{fill:var(--accent);font-family:var(--font-display);font-size:34px;stroke:var(--plate-edge);stroke-width:1.2;paint-order:stroke}
+.hero h1{margin:0;display:grid;gap:2px;font-weight:400;min-width:0}
+.hero .school{font-family:var(--font-cond);font-weight:600;font-size:15px;letter-spacing:.16em;text-transform:uppercase;color:var(--hero-muted)}
+.hero .mascot{font-family:var(--font-script);font-size:clamp(50px,13vw,80px);line-height:.95;padding-bottom:4px;text-shadow:0 3px 0 rgba(0,0,0,.22)}
+.hero .sub{font-family:var(--font-display);font-size:clamp(12.5px,3.3vw,16px);letter-spacing:.05em;text-transform:uppercase}
+body.is-player .hero{padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:14px}
+body.is-player .plate{width:58px;height:58px}
+body.is-player .hero .mascot{font-size:clamp(36px,9vw,48px)}
+body.is-player .hero .school{font-size:13px}
+
+/* ---------- preview banner + status ---------- */
+.preview{background:var(--warn-soft);color:var(--warn-ink)}
+.preview-in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding-block:10px}
+.preview p{margin:0;font-size:14.5px;min-width:0;flex:1 1 260px}
+.status{display:grid;justify-items:start;gap:10px;padding:18px;border:1px dashed var(--line);border-radius:var(--radius);color:var(--muted)}
+.status p{margin:0}
+
+main.wrap{padding-block:22px 56px}
+.view{display:grid;gap:30px}
+.section-title{font-family:var(--font-cond);font-weight:700;font-size:22px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 12px}
+.eyebrow{font-family:var(--font-cond);font-weight:600;font-size:13.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0}
+
+/* ---------- scoreboard ---------- */
+.scoreboard{background:var(--board);color:var(--board-ink);border-radius:var(--radius);padding:16px 18px 18px;display:grid;gap:14px}
+.sb-cells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.sb-cell{display:grid;gap:2px;padding-inline:12px;border-left:1px solid var(--board-line);min-width:0}
+.sb-cell:first-child{border-left:0;padding-left:0}
+.sb-label{font-family:var(--font-cond);font-weight:600;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--board-label)}
+.sb-value{font-family:var(--font-display);font-size:clamp(19px,5.4vw,32px);line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.bar{display:block;height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;width:0;background:var(--accent);border-radius:inherit;transition:width .45s ease}
+.bar-board{height:10px;background:var(--track)}
+
+/* ---------- how it works ---------- */
+.steps-list{list-style:none;margin:0;padding:0;display:grid;gap:12px;counter-reset:step}
+@media (min-width:720px){.steps-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.steps-list li{counter-increment:step;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:start;padding:14px 16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.steps-list li::before{content:counter(step);grid-row:span 2;font-family:var(--font-display);font-size:30px;line-height:1;color:var(--accent-ink)}
+.steps-list b{font-weight:700}
+.steps-list span{color:var(--muted);font-size:15px}
+
+/* ---------- roster ---------- */
+.roster{list-style:none;margin:0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:600px){.roster{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:860px){.roster{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.card{display:grid;gap:9px;align-content:start;height:100%;padding:14px 14px 13px;background:var(--surface);border:1.5px solid var(--line);border-radius:var(--radius);color:inherit;text-decoration:none;transition:border-color .15s ease,transform .15s ease}
+.card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.card:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
+.card-name{font-family:var(--font-display);font-size:17px;line-height:1.15;text-transform:uppercase;letter-spacing:.02em;overflow-wrap:anywhere}
+.card-meta{font-size:13.5px;color:var(--muted);line-height:1.35}
+.card-meta b{color:var(--ink);font-variant-numeric:tabular-nums}
+.chip{justify-self:start;font-family:var(--font-cond);font-weight:600;font-size:12px;letter-spacing:.08em;text-transform:uppercase;padding:4px 8px;border-radius:99px;background:var(--warn-soft);color:var(--warn-ink)}
+
+/* ---------- player ---------- */
+.back{justify-self:start;font-weight:600;text-decoration:none;padding:6px 0}
+.back:hover{text-decoration:underline}
+.player-head{display:grid;gap:4px}
+.player-head h2{font-family:var(--font-display);font-weight:400;font-size:clamp(32px,8.5vw,50px);line-height:1.05;margin:2px 0 8px;text-transform:uppercase;overflow-wrap:anywhere}
+.p-stats{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--muted);font-size:15.5px;margin-bottom:8px}
+.p-stats b{color:var(--ink);font-variant-numeric:tabular-nums}
+.player-head .bar{max-width:600px;height:10px}
+.notice{margin:0;padding:12px 14px;border-radius:10px;background:var(--warn-soft);color:var(--warn-ink);font-weight:500}
+
+.player-body{display:grid;gap:30px}
+@media (min-width:900px){.player-body{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}}
+.board{display:grid;gap:12px;max-width:600px;min-width:0}
+.hint{margin:0;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(5px,1.5vw,8px)}
+.day{aspect-ratio:1;min-width:0;max-width:100%;display:grid;place-items:center;padding:0;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-family:var(--font-cond);font-weight:700;font-size:clamp(17px,4.9vw,25px);line-height:1;font-variant-numeric:tabular-nums;cursor:pointer;transition:background-color .12s ease,border-color .12s ease,transform .12s ease;-webkit-tap-highlight-color:transparent}
+.day small{font-size:.58em;font-weight:600;color:var(--accent-ink);margin-right:1px;position:relative;top:-.35em}
+.day:hover:not(:disabled){border-color:var(--accent)}
+.day:active:not(:disabled){transform:scale(.95)}
+.day:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
+.day[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.day[aria-pressed="true"] small{color:inherit}
+.day.taken{background:repeating-linear-gradient(135deg,var(--taken-bg) 0 6px,var(--hatch) 6px 12px);border-color:transparent;color:var(--taken-ink);cursor:default}
+.day.taken .d-num{text-decoration:line-through;text-decoration-thickness:2px}
+.day.taken small{color:inherit}
+.day:disabled:not(.taken){cursor:not-allowed;opacity:.55}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.sw{width:16px;height:16px;border-radius:4px;flex:none}
+.sw-open{background:var(--surface);border:1.5px solid var(--line)}
+.sw-sel{background:var(--accent)}
+.sw-taken{background:repeating-linear-gradient(135deg,var(--taken-bg) 0 3px,var(--hatch) 3px 6px)}
+
+.aside{display:grid;gap:22px;min-width:0}
+.panel{display:grid;gap:12px;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.panel h3{margin:0;font-family:var(--font-cond);font-weight:700;font-size:19px;letter-spacing:.06em;text-transform:uppercase}
+.panel p{margin:0}
+.supporters{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.supporters li{display:inline-flex;flex-wrap:wrap;gap:0 8px;align-items:baseline;padding:6px 11px;border-radius:99px;background:var(--accent-soft);font-size:14.5px;max-width:100%;overflow-wrap:anywhere}
+.supporters li span{color:var(--muted);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.qr-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
+.qr{background:var(--qr-bg);padding:10px;border-radius:10px;line-height:0;border:1px solid var(--line)}
+.qr img,.qr canvas{width:150px;height:150px;display:block}
+
+/* ---------- controls ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:11px 18px;border-radius:10px;border:1.5px solid transparent;font:600 16px/1.1 var(--font-body);text-decoration:none;cursor:pointer;transition:filter .15s ease,background-color .15s ease}
+.btn.primary{background:var(--accent);color:var(--on-accent)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--muted)}
+.btn.small{min-height:36px;padding:7px 12px;font-size:14.5px}
+.btn:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
+.btn:disabled,.btn[aria-disabled="true"]{opacity:.5;cursor:not-allowed;filter:none}
+.preview .btn.ghost{color:var(--warn-ink);border-color:currentColor}
+input[type="text"]{width:100%;min-width:0;font:inherit;font-size:16px;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input[type="text"]:focus-visible{outline:3px solid var(--accent-ink);outline-offset:1px;border-color:var(--accent)}
+input[readonly]{background:var(--surface)}
+label{font-weight:600;font-size:15px}
+
+/* ---------- selection bar ---------- */
+.selbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--board);color:var(--board-ink);padding-top:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 30px rgba(0,0,0,.22)}
+.selbar-in{display:flex;align-items:center;gap:10px}
+.sel-sum{flex:1;min-width:0;display:grid;line-height:1.15}
+.sel-count{font-family:var(--font-cond);font-weight:600;font-size:13.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--board-label)}
+.sel-total{font-family:var(--font-display);font-size:26px;font-variant-numeric:tabular-nums}
+.selbar .btn.ghost{color:var(--board-ink);border-color:var(--board-line)}
+body.has-selbar main{padding-bottom:130px}
+
+/* ---------- checkout dialog ---------- */
+dialog{border:0;padding:0;border-radius:16px;width:min(450px,calc(100vw - 24px));max-width:100%;max-height:calc(100dvh - 24px);overflow:auto;background:var(--surface);color:var(--ink);box-shadow:0 24px 70px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(12,9,14,.6)}
+@media (max-width:520px){
+  dialog{width:100%;margin:auto 0 0;border-radius:18px 18px 0 0;max-height:92dvh}
+}
+.co{display:grid;gap:14px;padding:22px 20px calc(20px + env(safe-area-inset-bottom,0px))}
+.co h2{margin:0;font-family:var(--font-display);font-weight:400;font-size:22px;line-height:1.2;text-transform:uppercase}
+.co .eyebrow.ok{color:var(--ok)}
+.day-chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.day-chips li{padding:5px 10px;border-radius:8px;background:var(--accent-soft);font-family:var(--font-cond);font-weight:600;font-size:15.5px;font-variant-numeric:tabular-nums}
+.co-total{display:flex;justify-content:space-between;align-items:baseline;margin:0;padding-top:12px;border-top:1px solid var(--line);font-weight:600}
+.co-total b{font-family:var(--font-display);font-weight:400;font-size:28px;font-variant-numeric:tabular-nums}
+.field{display:grid;gap:6px}
+.help{margin:0;font-size:14px;color:var(--muted)}
+.payto{margin:0;font-size:15px}
+.error{margin:0;padding:10px 12px;border-radius:10px;background:var(--accent-soft);color:var(--accent-ink);font-weight:600;font-size:15px}
+.actions{display:flex;flex-wrap:wrap;gap:10px}
+.actions .btn{flex:1 1 120px}
+.actions .btn.primary{flex:2 1 160px}
+.btn.venmo{width:100%;min-height:54px;font-size:18px}
+.manual{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.copyrow{display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:8px;align-items:center}
+.copyrow label{font-size:14px;color:var(--muted);font-weight:600}
+.copyrow input{padding:8px 10px;font-size:15px}
+
+/* ---------- footer + toast ---------- */
+.foot{border-top:1px solid var(--line);color:var(--muted);font-size:14.5px}
+.foot .wrap{padding-block:22px 30px;display:grid;gap:4px}
+.foot p{margin:0}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;max-width:calc(100vw - 32px);padding:10px 16px;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:600;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
+
+@media (max-width:420px){
+  .hero-in{gap:14px}
+  .plate{width:80px;height:80px}
+  .sb-cell{padding-inline:8px}
+}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}
+}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap hero-in">
+    <svg class="plate" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+      <g transform="rotate(-38 60 60)"><path class="bat" d="M58 117 L62 117 L65.5 47 Q66 5 60 2 Q54 5 54.5 47 Z"/><ellipse class="bat" cx="60" cy="118" rx="5" ry="2.6"/></g>
+      <g transform="rotate(38 60 60)"><path class="bat" d="M58 117 L62 117 L65.5 47 Q66 5 60 2 Q54 5 54.5 47 Z"/><ellipse class="bat" cx="60" cy="118" rx="5" ry="2.6"/></g>
+      <path class="plate-shape" d="M22 26 H98 V66 L60 102 L22 66 Z"/>
+      <text class="plate-text" x="60" y="70" text-anchor="middle">WL</text>
+    </svg>
+    <h1>
+      <span class="school">West Lake Middle School</span>
+      <span class="mascot">Wildcats</span>
+      <span class="sub">JV Baseball · 2027 Calendar Fundraiser</span>
+    </h1>
+  </div>
+</header>
+
+<div id="preview-banner" class="preview" hidden>
+  <div class="wrap preview-in">
+    <p><b>Preview.</b> The taken dates are samples, and anything you claim here is saved only on this device. Venmo turns on once the site is connected to the team's Google Sheet.</p>
+    <button type="button" id="preview-reset" class="btn ghost small">Reset preview</button>
+  </div>
+</div>
+
+<main class="wrap">
+  <div id="status" class="status" role="status" hidden>
+    <p id="status-text">Loading the lineup…</p>
+    <button type="button" id="retry" class="btn ghost small" hidden>Try again</button>
+  </div>
+
+  <section id="view-team" class="view" hidden>
+    <div class="scoreboard" role="group" aria-label="Team totals">
+      <div class="sb-cells">
+        <div class="sb-cell"><span class="sb-label">Pledged</span><span class="sb-value" id="sb-pledged">$0</span></div>
+        <div class="sb-cell"><span class="sb-label">Dates taken</span><span class="sb-value" id="sb-dates">0</span></div>
+        <div class="sb-cell"><span class="sb-label">Team goal</span><span class="sb-value" id="sb-goal">$0</span></div>
+      </div>
+      <span class="bar bar-board" aria-hidden="true"><i id="sb-bar"></i></span>
+    </div>
+
+    <section aria-labelledby="how-title">
+      <h2 id="how-title" class="section-title">How it works</h2>
+      <ol class="steps-list">
+        <li><b>Pick a player.</b><span>Every Wildcat has a 31-day calendar to fill.</span></li>
+        <li><b>Tap the dates you want.</b><span>Each date costs its number. Day 12 is $12, Day 31 is $31.</span></li>
+        <li><b>Pay with Venmo.</b><span>Your gift goes straight to that player's family.</span></li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="lineup-title">
+      <h2 id="lineup-title" class="section-title">Pick a player</h2>
+      <ul id="roster" class="roster"></ul>
+    </section>
+  </section>
+
+  <section id="view-player" class="view" hidden>
+    <a class="back" href="#">← All players</a>
+    <div class="player-head">
+      <p class="eyebrow">Wildcats JV · 31-day calendar</p>
+      <h2 id="p-name">Player</h2>
+      <div class="p-stats">
+        <span><b id="p-pledged">$0</b> pledged</span>
+        <span><b id="p-dates">0</b> of 31 dates taken</span>
+        <span>Full calendar: <b>$496</b></span>
+      </div>
+      <span class="bar" aria-hidden="true"><i id="p-bar"></i></span>
+    </div>
+    <p id="p-closed" class="notice" hidden></p>
+
+    <div class="player-body">
+      <div class="board">
+        <p class="hint" id="p-hint">Tap the open dates you want, then press Continue. Each date costs its number.</p>
+        <div id="grid" class="grid" role="group" aria-label="Calendar dates"></div>
+        <div class="legend" aria-hidden="true">
+          <span><i class="sw sw-open"></i>Open</span>
+          <span><i class="sw sw-sel"></i>Your pick</span>
+          <span><i class="sw sw-taken"></i>Taken</span>
+        </div>
+      </div>
+
+      <div class="aside">
+        <section class="panel" aria-labelledby="thanks-title">
+          <h3 id="thanks-title">Thank you</h3>
+          <ul id="supporters" class="supporters"></ul>
+          <p id="no-supporters" class="muted" hidden></p>
+        </section>
+
+        <section class="panel" aria-labelledby="share-title">
+          <h3 id="share-title">Share this calendar</h3>
+          <div id="share-live" hidden>
+            <div class="field">
+              <label for="share-url">Link</label>
+              <input type="text" id="share-url" readonly>
+            </div>
+            <div class="row" style="margin-top:10px">
+              <button type="button" class="btn ghost small" id="share-copy">Copy link</button>
+              <button type="button" class="btn ghost small" id="share-native" hidden>Share…</button>
+              <a class="btn ghost small" id="share-sms" href="#">Text it</a>
+            </div>
+            <div class="qr-wrap" id="qr-wrap" style="margin-top:14px" hidden>
+              <div class="qr" id="qr" aria-label="QR code for this calendar" role="img"></div>
+              <div class="row" style="flex-direction:column;align-items:flex-start">
+                <p class="help">Print it on a flyer or show it at the game.</p>
+                <a class="btn ghost small" id="qr-save" download="calendar-qr.png" href="#">Save QR code</a>
+              </div>
+            </div>
+          </div>
+          <p id="share-preview" class="muted" hidden>On the live site, each player gets a link, a "Text it" button and a QR code here for sharing.</p>
+        </section>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>Payments go straight to each player's family through Venmo. Questions? Ask your coach or team parent.</p>
+    <p>West Lake Middle School Wildcats · JV Baseball 2027</p>
+  </div>
+</footer>
+
+<div id="selbar" class="selbar" hidden>
+  <div class="wrap selbar-in">
+    <div class="sel-sum" aria-live="polite">
+      <span class="sel-count" id="sel-count">0 dates picked</span>
+      <span class="sel-total" id="sel-total">$0</span>
+    </div>
+    <button type="button" class="btn ghost" id="sel-clear">Clear</button>
+    <button type="button" class="btn primary" id="sel-go">Continue</button>
+  </div>
+</div>
+
+<dialog id="checkout" aria-labelledby="co-title">
+  <form id="co-form" novalidate>
+    <div class="co" id="co-step-claim">
+      <h2 id="co-title">Claim dates</h2>
+      <ul id="co-days" class="day-chips"></ul>
+      <p class="co-total"><span>Total</span><b id="co-total">$0</b></p>
+      <div class="field">
+        <label for="donor-name">Your name</label>
+        <input type="text" id="donor-name" name="donor" maxlength="40" autocomplete="name" autofocus>
+        <p class="help" id="donor-help">Shown on the calendar so the family knows who to thank.</p>
+      </div>
+      <p class="payto" id="co-payto"></p>
+      <p id="co-error" class="error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="button" class="btn ghost" id="co-cancel">Cancel</button>
+        <button type="submit" class="btn primary" id="co-submit">Claim dates</button>
+      </div>
+    </div>
+
+    <div class="co" id="co-step-pay" hidden>
+      <p class="eyebrow ok">Your dates are saved</p>
+      <h2 id="pay-title">Last step: pay on Venmo</h2>
+      <p class="payto" id="pay-text"></p>
+      <a class="btn primary venmo" id="pay-link" target="_blank" rel="noopener">Pay on Venmo</a>
+      <p class="help" id="pay-preview-note" hidden>This is a preview, so the Venmo button is off. On the live site it opens Venmo with the amount and note filled in.</p>
+      <div class="manual">
+        <p class="help">If Venmo doesn't open, send it yourself:</p>
+        <div class="copyrow">
+          <label for="pay-handle">Venmo</label>
+          <input type="text" id="pay-handle" readonly>
+          <button type="button" class="btn ghost small" data-copy="pay-handle">Copy</button>
+        </div>
+        <div class="copyrow">
+          <label for="pay-amount">Amount</label>
+          <input type="text" id="pay-amount" readonly>
+          <button type="button" class="btn ghost small" data-copy="pay-amount">Copy</button>
+        </div>
+        <div class="copyrow">
+          <label for="pay-note">Note</label>
+          <input type="text" id="pay-note" readonly>
+          <button type="button" class="btn ghost small" data-copy="pay-note">Copy</button>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn ghost" id="pay-done">Done</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var CFG = Object.assign({ scriptUrl: '', siteUrl: '' }, window.FUNDRAISER_CONFIG || {});
+  var LIVE = /^https?:\/\//.test(String(CFG.scriptUrl || '').trim());
+  var DAYS = 31;
+  var FULL = DAYS * (DAYS + 1) / 2; // 496
+  var BASE_TITLE = document.title;
+  var PREVIEW_KEY = 'wljv-preview-claims-v1';
+  var NAME_KEY = 'wljv-donor-name';
+
+  // Used for the preview. Once connected, the roster comes from the Google Sheet.
+  var ROSTER = [
+    ['austin-f', 'Austin F.'], ['hudson-f', 'Hudson F.'], ['grayson-s', 'Grayson S.'],
+    ['joe-s', 'Joe S.'], ['tobin-w', 'Tobin W.'], ['chase-d', 'Chase D.'],
+    ['whitaker-m', 'Whitaker M.'], ['luke-v', 'Luke V.'], ['tanner-j', 'Tanner J.'],
+    ['joseph-a', 'Joseph A.'], ['anthony-a', 'Anthony A.'], ['luke-h', 'Luke H.']
+  ];
+  var SAMPLE = [
+    ['austin-f', [2, 9, 14, 21, 30]], ['tobin-w', [1, 5, 12, 18, 24, 31]], ['grayson-s', [7, 16]],
+    ['luke-h', [3, 11, 19, 27]], ['chase-d', [10]], ['anthony-a', [4, 8, 22]], ['whitaker-m', [13, 25, 29]],
+    ['joseph-a', [6, 15]], ['tanner-j', [20, 26, 28]]
+  ];
+
+  var state = { status: 'loading', players: [], claims: [], selected: new Set(), lastFetch: 0, busy: false, qrFor: '' };
+
+  /* ---------- helpers ---------- */
+  function $(id) { return document.getElementById(id); }
+  function h(tag, props) {
+    var el = document.createElement(tag);
+    if (props) Object.keys(props).forEach(function (k) {
+      var v = props[k];
+      if (v == null || v === false) return;
+      if (k === 'class') el.className = v;
+      else if (k === 'text') el.textContent = v;
+      else el.setAttribute(k, v === true ? '' : String(v));
+    });
+    for (var i = 2; i < arguments.length; i++) {
+      var kid = arguments[i];
+      if (kid == null || kid === false) continue;
+      el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    }
+    return el;
+  }
+  var store = {
+    get: function (k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} },
+    del: function (k) { try { window.localStorage.removeItem(k); } catch (e) {} }
+  };
+  function money(n) { return '$' + Number(n).toLocaleString('en-US'); }
+  function plural(n, one, many) { return n === 1 ? one : many; }
+  function sum(list) { return list.reduce(function (a, b) { return a + b; }, 0); }
+  function sortNum(list) { return list.slice().sort(function (a, b) { return a - b; }); }
+  function firstName(p) { return String(p.name).split(/\s+/)[0]; }
+  function daysText(days) {
+    var d = sortNum(days);
+    if (d.length === 1) return 'Day ' + d[0];
+    if (d.length === 2) return 'Days ' + d[0] + ' and ' + d[1];
+    return 'Days ' + d.slice(0, -1).join(', ') + ' and ' + d[d.length - 1];
+  }
+  function daysShort(days) {
+    var d = sortNum(days);
+    return (d.length === 1 ? 'Day ' : 'Days ') + d.join(', ');
+  }
+  var toastTimer;
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 2600);
+  }
+  function copyText(input, label) {
+    var value = input.value;
+    var done = function () { toast(label + ' copied'); };
+    var fallback = function () { input.focus(); input.select(); toast('Selected. Press copy on your keyboard or phone.'); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(value).then(done, fallback);
+      else fallback();
+    } catch (e) { fallback(); }
+  }
+
+  /* ---------- data ---------- */
+  function applyData(data) {
+    var seen = {};
+    state.players = (Array.isArray(data.players) ? data.players : []).map(function (p) {
+      return {
+        id: String(p.id || '').trim().toLowerCase(),
+        name: String(p.name || '').trim().slice(0, 40),
+        venmo: String(p.venmo || '').trim().replace(/^@+/, '')
+      };
+    }).filter(function (p) {
+      if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(p.id) || !p.name || seen[p.id]) return false;
+      seen[p.id] = true; return true;
+    }).map(function (p) {
+      p.venmo = /^[A-Za-z0-9_-]{2,40}$/.test(p.venmo) ? p.venmo : '';
+      return p;
+    });
+    state.claims = (Array.isArray(data.claims) ? data.claims : []).map(function (c) {
+      return { player: String(c.player || '').trim().toLowerCase(), day: Number(c.day), name: String(c.name || '').trim().slice(0, 40) || 'A supporter' };
+    }).filter(function (c) { return Number.isInteger(c.day) && c.day >= 1 && c.day <= DAYS; });
+    state.lastFetch = Date.now();
+  }
+  function sampleClaims() {
+    var out = [];
+    SAMPLE.forEach(function (s) { s[1].forEach(function (d) { out.push({ player: s[0], day: d, name: 'Sample supporter' }); }); });
+    return out;
+  }
+  function previewClaims() {
+    var raw = store.get(PREVIEW_KEY);
+    if (raw) { try { var d = JSON.parse(raw); if (Array.isArray(d)) return d; } catch (e) {} }
+    return sampleClaims();
+  }
+  function previewData() {
+    return { players: ROSTER.map(function (r) { return { id: r[0], name: r[1], venmo: '' }; }), claims: previewClaims() };
+  }
+  function fetchJson(url, opts) {
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, 20000);
+    return fetch(url, Object.assign({ signal: ctrl.signal, redirect: 'follow' }, opts || {}))
+      .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+      .finally(function () { clearTimeout(timer); });
+  }
+  function apiGet() {
+    var u = String(CFG.scriptUrl).trim();
+    return fetchJson(u + (u.indexOf('?') >= 0 ? '&' : '?') + 'action=data&_=' + Date.now());
+  }
+  function apiPost(body) {
+    // text/plain keeps this a "simple" request, which Google Apps Script accepts from any site.
+    return fetchJson(String(CFG.scriptUrl).trim(), { method: 'POST', body: JSON.stringify(body) });
+  }
+  function refresh() {
+    if (!LIVE) { applyData(previewData()); state.status = 'ready'; render(); return Promise.resolve(); }
+    return apiGet().then(function (data) {
+      if (!data || !data.ok) throw new Error((data && data.error) || 'bad response');
+      applyData(data); state.status = 'ready'; render();
+    }).catch(function () {
+      if (state.status !== 'ready') { state.status = 'error'; render(); }
+      else toast("Couldn't refresh the calendar. Showing the last update.");
+    });
+  }
+  function claimsIndex() {
+    var by = {};
+    state.players.forEach(function (p) { by[p.id] = new Map(); });
+    state.claims.forEach(function (c) { var m = by[c.player]; if (m && !m.has(c.day)) m.set(c.day, c.name); });
+    return by;
+  }
+  function isOpen(p) { return !LIVE || !!p.venmo; }
+  function currentId() { try { return decodeURIComponent(location.hash.slice(1)).toLowerCase(); } catch (e) { return ''; } }
+  function currentPlayer() { var id = currentId(); return state.players.find(function (p) { return p.id === id; }) || null; }
+
+  /* ---------- rendering ---------- */
+  function barFill(el, ratio) { el.style.width = Math.max(0, Math.min(100, ratio * 100)).toFixed(1) + '%'; }
+
+  function render() {
+    $('preview-banner').hidden = LIVE;
+    var ready = state.status === 'ready';
+    $('status').hidden = ready;
+    if (!ready) {
+      $('view-team').hidden = true; $('view-player').hidden = true;
+      document.body.classList.remove('is-player');
+      $('status-text').textContent = state.status === 'error'
+        ? "We couldn't load the calendars. Check your connection and try again."
+        : 'Loading the lineup…';
+      $('retry').hidden = state.status !== 'error';
+      renderSelbar(null);
+      return;
+    }
+    var player = currentPlayer();
+    var by = claimsIndex();
+    document.body.classList.toggle('is-player', !!player);
+    $('view-team').hidden = !!player;
+    $('view-player').hidden = !player;
+    if (player) renderPlayer(player, by[player.id]); else renderTeam(by);
+    renderSelbar(player);
+    document.title = player ? player.name + ' · ' + BASE_TITLE : BASE_TITLE;
+  }
+
+  function renderTeam(by) {
+    var pledged = 0, taken = 0;
+    state.players.forEach(function (p) { var m = by[p.id]; taken += m.size; m.forEach(function (_, d) { pledged += d; }); });
+    var goal = state.players.length * FULL;
+    $('sb-pledged').textContent = money(pledged);
+    $('sb-dates').textContent = taken + '/' + (state.players.length * DAYS);
+    $('sb-goal').textContent = money(goal);
+    barFill($('sb-bar'), goal ? pledged / goal : 0);
+
+    $('roster').replaceChildren.apply($('roster'), state.players.map(function (p) {
+      var m = by[p.id];
+      var total = 0; m.forEach(function (_, d) { total += d; });
+      var bar = h('i'); barFill(bar, total / FULL);
+      return h('li', null,
+        h('a', { class: 'card', href: '#' + p.id },
+          h('span', { class: 'card-name', text: p.name }),
+          h('span', { class: 'bar', 'aria-hidden': 'true' }, bar),
+          h('span', { class: 'card-meta' }, h('b', { text: money(total) }), ' pledged · ' + m.size + ' of ' + DAYS + ' dates'),
+          isOpen(p) ? null : h('span', { class: 'chip', text: 'Opens soon' })
+        ));
+    }));
+  }
+
+  function dayLabel(d, takenBy, selected) {
+    if (takenBy) return 'Day ' + d + ', $' + d + ', taken by ' + takenBy;
+    return 'Day ' + d + ', $' + d + (selected ? ', picked' : ', open');
+  }
+
+  function renderPlayer(p, m) {
+    var first = firstName(p);
+    var total = 0; m.forEach(function (_, d) { total += d; });
+    $('p-name').textContent = p.name;
+    $('p-pledged').textContent = money(total);
+    $('p-dates').textContent = String(m.size);
+    barFill($('p-bar'), total / FULL);
+
+    var open = isOpen(p);
+    $('p-closed').hidden = open;
+    $('p-closed').textContent = first + "'s calendar opens soon. Check back shortly.";
+    $('p-hint').hidden = !open || m.size === DAYS;
+
+    // Drop picks that someone else took since the last refresh.
+    state.selected.forEach(function (d) { if (m.has(d) || !open) state.selected.delete(d); });
+
+    var tiles = [];
+    for (var d = 1; d <= DAYS; d++) {
+      var takenBy = m.get(d);
+      var sel = state.selected.has(d);
+      tiles.push(h('button', {
+        type: 'button', class: 'day' + (takenBy ? ' taken' : ''), 'data-day': d,
+        'aria-pressed': takenBy ? null : String(sel),
+        'aria-label': dayLabel(d, takenBy, sel),
+        title: takenBy ? 'Taken by ' + takenBy : null,
+        disabled: !!takenBy || !open
+      }, h('span', { class: 'd-num' }, h('small', { text: '$' }), String(d))));
+    }
+    $('grid').replaceChildren.apply($('grid'), tiles);
+
+    // Supporters, grouped by name.
+    var groups = [], byName = {};
+    sortNum(Array.from(m.keys())).forEach(function (day) {
+      var name = m.get(day), key = name.toLowerCase();
+      if (!byName[key]) { byName[key] = { name: name, days: [] }; groups.push(byName[key]); }
+      byName[key].days.push(day);
+    });
+    $('supporters').replaceChildren.apply($('supporters'), groups.map(function (g) {
+      return h('li', null, h('b', { text: g.name }), h('span', { text: daysShort(g.days) }));
+    }));
+    $('supporters').hidden = groups.length === 0;
+    $('no-supporters').hidden = groups.length > 0;
+    $('no-supporters').textContent = 'Be the first name on ' + first + "'s calendar.";
+    $('thanks-title').textContent = groups.length ? 'Thank you' : 'No dates taken yet';
+
+    renderShare(p);
+  }
+
+  function shareUrl(p) {
+    var base = String(CFG.siteUrl || '').trim() || (location.origin + location.pathname);
+    return base.replace(/#.*$/, '') + '#' + p.id;
+  }
+
+  function renderShare(p) {
+    var first = firstName(p);
+    $('share-title').textContent = 'Share ' + first + "'s calendar";
+    $('share-live').hidden = !LIVE;
+    $('share-preview').hidden = LIVE;
+    if (!LIVE) return;
+    var url = shareUrl(p);
+    var msg = 'Help ' + first + ' and the West Lake Wildcats JV baseball team! Pick a date on ' + first + "'s calendar and give that day's amount (Day 12 is $12).";
+    $('share-url').value = url;
+    $('share-sms').setAttribute('href', 'sms:?&body=' + encodeURIComponent(msg + ' ' + url));
+    $('share-native').hidden = !navigator.share;
+    $('share-native').onclick = function () {
+      navigator.share({ title: first + "'s Wildcats calendar", text: msg, url: url }).catch(function () {});
+    };
+    if (state.qrFor !== p.id) {
+      state.qrFor = p.id;
+      var box = $('qr');
+      box.replaceChildren();
+      if (window.QRCode) {
+        try {
+          new window.QRCode(box, { text: url, width: 300, height: 300, colorDark: '#000000', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M });
+          var canvas = box.querySelector('canvas');
+          if (canvas) {
+            $('qr-save').setAttribute('href', canvas.toDataURL('image/png'));
+            $('qr-save').setAttribute('download', p.id + '-calendar-qr.png');
+          }
+          $('qr-wrap').hidden = false;
+        } catch (e) { $('qr-wrap').hidden = true; }
+      } else {
+        $('qr-wrap').hidden = true;
+      }
+    }
+  }
+
+  function renderSelbar(player) {
+    var show = !!player && state.selected.size > 0 && !$('checkout').open;
+    $('selbar').hidden = !show;
+    document.body.classList.toggle('has-selbar', show);
+    if (!show) return;
+    var n = state.selected.size;
+    $('sel-count').textContent = n + ' ' + plural(n, 'date', 'dates') + ' picked';
+    $('sel-total').textContent = money(sum(Array.from(state.selected)));
+  }
+
+  /* ---------- checkout ---------- */
+  var checkout = { player: null, days: [] };
+
+  function showError(msg) { var e = $('co-error'); e.textContent = msg; e.hidden = !msg; }
+
+  function fillClaimStep() {
+    var p = checkout.player, days = checkout.days, first = firstName(p);
+    var n = days.length;
+    $('co-title').textContent = n
+      ? 'Claim ' + n + ' ' + plural(n, 'date', 'dates') + ' for ' + p.name
+      : 'Pick another date for ' + p.name;
+    $('co-days').replaceChildren.apply($('co-days'), days.map(function (d) { return h('li', { text: 'Day ' + d + ' · $' + d }); }));
+    $('co-total').textContent = money(sum(days));
+    $('donor-help').textContent = 'Shown on ' + first + "'s calendar so the family knows who to thank.";
+    $('co-payto').textContent = LIVE
+      ? "You'll pay " + first + "'s family on Venmo (@" + p.venmo + ') on the next step.'
+      : "You'll pay " + first + "'s family on Venmo on the next step.";
+    $('co-submit').disabled = n === 0;
+  }
+
+  function openCheckout() {
+    var p = currentPlayer();
+    if (!p || !state.selected.size) return;
+    checkout.player = p;
+    checkout.days = sortNum(Array.from(state.selected));
+    fillClaimStep();
+    showError('');
+    $('co-step-claim').hidden = false;
+    $('co-step-pay').hidden = true;
+    var remembered = store.get(NAME_KEY);
+    if (remembered && !$('donor-name').value) $('donor-name').value = remembered;
+    $('checkout').showModal();
+    renderSelbar(p);
+    if (!$('donor-name').value) $('donor-name').focus();
+  }
+
+  function venmoUrl(handle, amount, note) {
+    return 'https://venmo.com/' + encodeURIComponent(handle) + '?txn=pay&amount=' + amount + '&note=' + encodeURIComponent(note);
+  }
+
+  function showPayStep(p, days) {
+    var total = sum(days), first = firstName(p);
+    var note = 'Wildcats JV calendar - ' + p.name + ' - ' + daysShort(days);
+    $('pay-text').textContent = 'Send ' + money(total) + ' to ' + first + "'s family to finish. Your " + plural(days.length, 'date is', 'dates are') + ' held for you.';
+    var link = $('pay-link');
+    link.textContent = 'Pay ' + money(total) + ' on Venmo';
+    if (LIVE && p.venmo) {
+      link.setAttribute('href', venmoUrl(p.venmo, total, note));
+      link.removeAttribute('aria-disabled');
+      $('pay-preview-note').hidden = true;
+    } else {
+      link.removeAttribute('href');
+      link.setAttribute('aria-disabled', 'true');
+      $('pay-preview-note').hidden = false;
+    }
+    $('pay-handle').value = p.venmo ? '@' + p.venmo : "@family's-venmo";
+    $('pay-amount').value = String(total);
+    $('pay-note').value = note;
+    $('co-step-claim').hidden = true;
+    $('co-step-pay').hidden = false;
+    link.focus();
+  }
+
+  function claim(p, days, name) {
+    if (!LIVE) {
+      var m = claimsIndex()[p.id];
+      var taken = days.filter(function (d) { return m.has(d); });
+      if (taken.length) return Promise.resolve({ ok: false, error: 'taken', taken: taken });
+      days.forEach(function (d) { state.claims.push({ player: p.id, day: d, name: name }); });
+      store.set(PREVIEW_KEY, JSON.stringify(state.claims));
+      return Promise.resolve({ ok: true });
+    }
+    return apiPost({ action: 'claim', player: p.id, days: days, name: name });
+  }
+
+  function onSubmit(e) {
+    e.preventDefault();
+    if (state.busy) return;
+    var p = checkout.player, days = checkout.days.slice();
+    var name = $('donor-name').value.replace(/\s+/g, ' ').trim();
+    if (!name) { showError('Add your name so the family knows who to thank.'); $('donor-name').focus(); return; }
+    if (!days.length) return;
+    store.set(NAME_KEY, name);
+    showError('');
+    state.busy = true;
+    var btn = $('co-submit');
+    btn.disabled = true; btn.textContent = 'Saving…';
+    claim(p, days, name).catch(function () { return { ok: false, error: 'network' }; }).then(function (res) {
+      state.busy = false;
+      btn.textContent = 'Claim dates'; btn.disabled = false;
+      res = res || { ok: false, error: 'network' };
+      if (res.ok) {
+        if (LIVE) days.forEach(function (d) { state.claims.push({ player: p.id, day: d, name: name }); });
+        state.selected.clear();
+        render();
+        showPayStep(p, days);
+        if (LIVE) refresh();
+        return;
+      }
+      if (res.error === 'taken') {
+        if (res.players) applyData(res);
+        var taken = (res.taken || []).map(Number);
+        taken.forEach(function (d) { state.selected.delete(d); });
+        checkout.days = checkout.days.filter(function (d) { return taken.indexOf(d) < 0; });
+        render();
+        fillClaimStep();
+        showError(checkout.days.length
+          ? daysText(taken) + (taken.length > 1 ? ' were' : ' was') + ' just taken by someone else, so we removed ' + (taken.length > 1 ? 'them' : 'it') + '. Your new total is ' + money(sum(checkout.days)) + '.'
+          : daysText(taken) + (taken.length > 1 ? ' were' : ' was') + ' just taken by someone else. Close this and pick another date.');
+        return;
+      }
+      var messages = {
+        name_required: 'Add your name so the family knows who to thank.',
+        not_open: firstName(p) + "'s calendar isn't open yet. Check back soon.",
+        unknown_player: "We couldn't find this player's calendar. Refresh the page and try again.",
+        busy: 'Lots of people are picking dates right now. Wait a few seconds and try again.'
+      };
+      showError(messages[res.error] || "We couldn't confirm your dates. Refresh the page to see if they were saved before you pay.");
+    });
+  }
+
+  function closeCheckout() { $('checkout').close(); }
+
+  /* ---------- events ---------- */
+  $('grid').addEventListener('click', function (e) {
+    var b = e.target.closest('button.day');
+    if (!b || b.disabled) return;
+    var d = Number(b.getAttribute('data-day'));
+    if (state.selected.has(d)) state.selected.delete(d); else state.selected.add(d);
+    var sel = state.selected.has(d);
+    b.setAttribute('aria-pressed', String(sel));
+    b.setAttribute('aria-label', dayLabel(d, null, sel));
+    renderSelbar(currentPlayer());
+  });
+  $('sel-clear').addEventListener('click', function () { state.selected.clear(); render(); });
+  $('sel-go').addEventListener('click', openCheckout);
+  $('co-form').addEventListener('submit', onSubmit);
+  $('co-cancel').addEventListener('click', closeCheckout);
+  $('pay-done').addEventListener('click', closeCheckout);
+  $('checkout').addEventListener('close', function () { showError(''); render(); });
+  $('checkout').addEventListener('click', function (e) { if (e.target === $('checkout')) closeCheckout(); });
+  $('pay-link').addEventListener('click', function (e) { if (this.getAttribute('aria-disabled') === 'true') e.preventDefault(); });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-copy]');
+    if (!b) return;
+    var input = $(b.getAttribute('data-copy'));
+    var label = (document.querySelector('label[for="' + input.id + '"]') || {}).textContent || 'Text';
+    copyText(input, label);
+  });
+  $('share-copy').addEventListener('click', function () { copyText($('share-url'), 'Link'); });
+  $('retry').addEventListener('click', function () { state.status = 'loading'; render(); refresh(); });
+  $('preview-reset').addEventListener('click', function () {
+    store.del(PREVIEW_KEY); state.selected.clear(); applyData(previewData()); render(); toast('Preview reset');
+  });
+  window.addEventListener('hashchange', function () {
+    state.selected.clear();
+    if ($('checkout').open) $('checkout').close();
+    render();
+    window.scrollTo(0, 0);
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (LIVE && document.visibilityState === 'visible' && !$('checkout').open && Date.now() - state.lastFetch > 15000) refresh();
+  });
+  setInterval(function () {
+    if (LIVE && document.visibilityState === 'visible' && !$('checkout').open && !state.busy && Date.now() - state.lastFetch > 60000) refresh();
+  }, 15000);
+
+  render();
+  refresh();
+})();
+</script>
+</body>
+</html>
