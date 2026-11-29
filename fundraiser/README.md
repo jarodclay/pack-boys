@@ -71,8 +71,26 @@ Every player page has **Copy link**, **Text it** and a **QR code** for sharing.
 - **See who gave:** the **Claims** tab has one row per date, with the donor's name.
 - **Mark payments:** tick **Paid?** when the Venmo payment arrives. The **Totals** tab shows pledged, paid and still owed for each player and for the team.
 - **Someone claimed but never paid:** delete their row in **Claims**. That date opens up again on the site.
-- **Cash or check gift:** add a row to **Claims** yourself with the player ID (column B), day (column D), amount (column E, same as the day) and name (column F).
+- **Bonus gifts:** the four boxes after Day 31 ($25, $50, $100 and any amount) can be given any number of times. Each one shows up in **Claims** as a row with **Bonus** in the Day column, and it counts toward the player's pledged total.
+- **Cash or check gift:** add a row to **Claims** yourself with the player ID (column B), day (column D), amount (column E, same as the day) and name (column F). For a cash bonus, type **Bonus** in the Day column and the amount in column E.
+- **Donor names** stay in the sheet. The website doesn't show them.
 - **Changing the script later:** after pasting new code, use **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy**. This keeps the same URL.
+
+## Instagram and Facebook graphics
+
+The `social/` folder has ready-to-post graphics. Every one shows the calendar and a QR code that opens the right page.
+
+| File | Size | Use it for |
+|---|---|---|
+| `team-square.jpg` | 1080 × 1080 | Instagram or Facebook post for the whole team |
+| `team-story.jpg` | 1080 × 1920 | Instagram or Facebook story for the whole team |
+| `team-facebook.jpg` | 1200 × 630 | Wide Facebook post. It's also the picture that shows when the link is shared. |
+| `<player-id>-square.jpg` | 1080 × 1080 | A player's own post, for example `tobin-w-square.jpg` |
+| `<player-id>-story.jpg` | 1080 × 1920 | A player's own story |
+
+Families can also download their player's graphics from the **Share** box on the player's page, and the team graphics from the bottom of the main page.
+
+If the roster or names change, update `ROSTER` in `social/_make/render.js` and run `node render.js` in that folder (it needs Node and Playwright), or ask Claude to regenerate them.
 
 ## Good to know
 

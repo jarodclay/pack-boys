@@ -7,12 +7,16 @@
  *
  * Tabs it creates:
  *   Players - one row per player: link ID, name shown on the site, parent's Venmo username.
- *   Claims  - one row per claimed date. Tick "Paid?" when the Venmo payment arrives.
- *             Delete a row to reopen that date. Add a row by hand for cash gifts.
+ *   Claims  - one row per claimed date, plus one row per bonus gift (Day column says "Bonus").
+ *             Tick "Paid?" when the Venmo payment arrives. Delete a row to reopen that date.
+ *             Add a row by hand for cash gifts.
  *   Totals  - pledged and paid per player (formulas, no need to edit).
  */
 
+const API_VERSION = 2; // 2 = supports bonus gifts
 const DAYS = 31;
+const MAX_BONUS = 10000;
+const MAX_BONUS_ITEMS = 4;
 const PLAYERS_TAB = 'Players';
 const CLAIMS_TAB = 'Claims';
 const TOTALS_TAB = 'Totals';
@@ -50,7 +54,7 @@ function doGet() {
   }
 }
 
-/** The web page sends { action: "claim", player, days: [..], name } here. */
+/** The web page sends { action: "claim", player, days: [..], bonus: [amounts], name } here. */
 function doPost(e) {
   let body;
   try {
@@ -63,8 +67,10 @@ function doPost(e) {
   const playerId = String(body.player || '').trim().toLowerCase();
   const name = cleanName_(body.name);
   const days = cleanDays_(body.days);
+  const bonus = cleanBonus_(body.bonus);
+  if (bonus === null) return json_({ ok: false, error: 'bad_bonus' });
   if (!name) return json_({ ok: false, error: 'name_required' });
-  if (!days.length) return json_({ ok: false, error: 'no_days' });
+  if (!days.length && !bonus.length) return json_({ ok: false, error: 'no_days' });
 
   // One claim at a time, so two people can't grab the same date.
   const lock = LockService.getScriptLock();
@@ -86,13 +92,15 @@ function doPost(e) {
 
     const sheet = ss.getSheetByName(CLAIMS_TAB);
     const now = new Date();
-    const rows = days.map((d) => [now, player.id, player.name, d, d, name, false, '']);
+    const rows = days.map((d) => [now, player.id, player.name, d, d, name, false, ''])
+      .concat(bonus.map((amount) => [now, player.id, player.name, 'Bonus', amount, name, false, '']));
     const start = sheet.getLastRow() + 1;
     sheet.getRange(start, 1, rows.length, rows[0].length).setValues(rows);
     sheet.getRange(start, 7, rows.length, 1).insertCheckboxes();
     SpreadsheetApp.flush();
 
-    return json_({ ok: true, player: player.id, days: days, total: days.reduce((a, b) => a + b, 0) });
+    const total = days.concat(bonus).reduce((a, b) => a + b, 0);
+    return json_({ ok: true, player: player.id, days: days, bonus: bonus, total: total });
   } catch (err) {
     console.error(err);
     return json_({ ok: false, error: 'server' });
@@ -105,11 +113,23 @@ function doPost(e) {
 
 function readData_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
+  // Donor names stay in the sheet; the public page only needs which dates are taken.
   return {
     ok: true,
+    version: API_VERSION,
     players: readPlayers_(ss),
-    claims: readClaims_(ss).map((c) => ({ player: c.player, day: c.day, name: c.name || 'A supporter' })),
+    claims: readClaims_(ss).map((c) => ({ player: c.player, day: c.day })),
+    bonus: readBonus_(ss),
   };
+}
+
+function readBonus_(ss) {
+  const sheet = ss.getSheetByName(CLAIMS_TAB);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  return sheet.getDataRange().getValues().slice(1)
+    .filter((r) => String(r[3] || '').trim().toLowerCase() === 'bonus')
+    .map((r) => ({ player: String(r[1] || '').trim().toLowerCase(), amount: Math.round(Number(r[4]) * 100) / 100 }))
+    .filter((b) => b.player && isFinite(b.amount) && b.amount > 0);
 }
 
 function readPlayers_(ss) {
@@ -161,6 +181,19 @@ function cleanDays_(value) {
   return out.sort((a, b) => a - b);
 }
 
+/** Bonus gifts: whole dollars from $1 to MAX_BONUS. Returns null if anything is invalid. */
+function cleanBonus_(value) {
+  if (value == null) return [];
+  if (!Array.isArray(value) || value.length > MAX_BONUS_ITEMS) return null;
+  const out = [];
+  for (let i = 0; i < value.length; i++) {
+    const amount = Number(value[i]);
+    if (!Number.isInteger(amount) || amount < 1 || amount > MAX_BONUS) return null;
+    out.push(amount);
+  }
+  return out;
+}
+
 function ensureTabs_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
 
@@ -192,7 +225,7 @@ function ensureTabs_() {
       const blank = 'IF(' + id + '="","",';
       formulas.push([
         '=' + blank + PLAYERS_TAB + '!B' + r + ')',
-        '=' + blank + 'COUNTIF(' + CLAIMS_TAB + '!B:B,' + id + '))',
+        '=' + blank + 'COUNTIFS(' + CLAIMS_TAB + '!B:B,' + id + ',' + CLAIMS_TAB + '!D:D,">=1"))',
         '=' + blank + 'SUMIF(' + CLAIMS_TAB + '!B:B,' + id + ',' + CLAIMS_TAB + '!E:E))',
         '=' + blank + 'SUMIFS(' + CLAIMS_TAB + '!E:E,' + CLAIMS_TAB + '!B:B,' + id + ',' + CLAIMS_TAB + '!G:G,TRUE))',
         '=' + blank + 'C' + r + '-D' + r + ')',

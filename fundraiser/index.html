@@ -12,7 +12,9 @@
 <meta name="description" content="Pick a date on a West Lake Wildcats JV baseball player's calendar and give that day's amount.">
 <meta property="og:title" content="Wildcats JV Baseball Calendar Fundraiser">
 <meta property="og:description" content="Pick a date on a player's calendar and give that day's amount. Day 12 is $12.">
-<meta property="og:image" content="https://jarodclay.github.io/pack-boys/fundraiser/wildcat.png">
+<meta property="og:image" content="https://jarodclay.github.io/pack-boys/fundraiser/social/team-facebook.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <link rel="icon" type="image/png" href="wildcat.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -163,6 +165,18 @@ main.wrap{padding-block:22px 56px}
 .day.taken .d-num{text-decoration:line-through;text-decoration-thickness:2px}
 .day.taken small{color:inherit}
 .day:disabled:not(.taken){cursor:not-allowed;opacity:.55}
+.day.bonus{background:var(--accent-soft);border-color:var(--accent-soft);align-content:center;gap:2px}
+.day.bonus .b-tag{font-family:var(--font-cond);font-weight:600;font-size:clamp(8.5px,2.3vw,11.5px);letter-spacing:.08em;text-transform:uppercase;color:var(--accent-ink);line-height:1}
+.day.bonus .d-num{font-size:.9em}
+.day.bonus:hover:not(:disabled){border-color:var(--accent)}
+.day.bonus[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.day.bonus[aria-pressed="true"] .b-tag{color:inherit}
+.sw-bonus{background:var(--accent-soft);border:1.5px solid var(--accent)}
+.money-input{position:relative}
+.money-input span{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--muted);font-weight:600}
+.money-input input[type="text"]{padding-left:27px}
+.downloads{display:grid;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+#team-share{max-width:640px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--muted)}
 .legend span{display:inline-flex;align-items:center;gap:7px}
 .sw{width:16px;height:16px;border-radius:4px;flex:none}
@@ -174,9 +188,6 @@ main.wrap{padding-block:22px 56px}
 .panel{display:grid;gap:12px;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
 .panel h3{margin:0;font-family:var(--font-cond);font-weight:700;font-size:19px;letter-spacing:.06em;text-transform:uppercase}
 .panel p{margin:0}
-.supporters{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-.supporters li{display:inline-flex;flex-wrap:wrap;gap:0 8px;align-items:baseline;padding:6px 11px;border-radius:99px;background:var(--accent-soft);font-size:14.5px;max-width:100%;overflow-wrap:anywhere}
-.supporters li span{color:var(--muted);font-variant-numeric:tabular-nums}
 .muted{color:var(--muted)}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 .qr-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
@@ -299,6 +310,16 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
       <h2 id="lineup-title" class="section-title">Pick a player</h2>
       <ul id="roster" class="roster"></ul>
     </section>
+
+    <section id="team-share" class="panel" aria-labelledby="team-share-title" hidden>
+      <h3 id="team-share-title">Share the fundraiser</h3>
+      <p class="muted">Download a graphic for Instagram or Facebook. Each player's page has their own graphics too.</p>
+      <div class="row">
+        <a class="btn ghost small" download="wildcats-calendar-post.jpg" href="social/team-square.jpg">Post (square)</a>
+        <a class="btn ghost small" download="wildcats-calendar-story.jpg" href="social/team-story.jpg">Story</a>
+        <a class="btn ghost small" download="wildcats-calendar-facebook.jpg" href="social/team-facebook.jpg">Facebook (wide)</a>
+      </div>
+    </section>
   </section>
 
   <section id="view-player" class="view" hidden>
@@ -323,16 +344,11 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
           <span><i class="sw sw-open"></i>Open</span>
           <span><i class="sw sw-sel"></i>Your pick</span>
           <span><i class="sw sw-taken"></i>Taken</span>
+          <span id="legend-bonus" hidden><i class="sw sw-bonus"></i>Bonus: give extra</span>
         </div>
       </div>
 
       <div class="aside">
-        <section class="panel" aria-labelledby="thanks-title">
-          <h3 id="thanks-title">Thank you</h3>
-          <ul id="supporters" class="supporters"></ul>
-          <p id="no-supporters" class="muted" hidden></p>
-        </section>
-
         <section class="panel" aria-labelledby="share-title">
           <h3 id="share-title">Share this calendar</h3>
           <div id="share-live" hidden>
@@ -350,6 +366,13 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
               <div class="row" style="flex-direction:column;align-items:flex-start">
                 <p class="help">Print it on a flyer or show it at the game.</p>
                 <a class="btn ghost small" id="qr-save" download="calendar-qr.png" href="#">Save QR code</a>
+              </div>
+            </div>
+            <div class="downloads" id="downloads" hidden>
+              <p class="help">Graphics for Instagram and Facebook:</p>
+              <div class="row">
+                <a class="btn ghost small" id="dl-square" download href="#">Post (square)</a>
+                <a class="btn ghost small" id="dl-story" download href="#">Story</a>
               </div>
             </div>
           </div>
@@ -383,6 +406,10 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
     <div class="co" id="co-step-claim">
       <h2 id="co-title">Claim dates</h2>
       <ul id="co-days" class="day-chips"></ul>
+      <div class="field" id="custom-field" hidden>
+        <label for="custom-amount">Your bonus amount</label>
+        <div class="money-input"><span aria-hidden="true">$</span><input type="text" id="custom-amount" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="40"></div>
+      </div>
       <p class="co-total"><span>Total</span><b id="co-total">$0</b></p>
       <div class="field">
         <label for="donor-name">Your name</label>
@@ -393,12 +420,12 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
       <p id="co-error" class="error" role="alert" hidden></p>
       <div class="actions">
         <button type="button" class="btn ghost" id="co-cancel">Cancel</button>
-        <button type="submit" class="btn primary" id="co-submit">Claim dates</button>
+        <button type="submit" class="btn primary" id="co-submit">Save my picks</button>
       </div>
     </div>
 
     <div class="co" id="co-step-pay" hidden>
-      <p class="eyebrow ok">Your dates are saved</p>
+      <p class="eyebrow ok">Your picks are saved</p>
       <h2 id="pay-title">Last step: pay on Venmo</h2>
       <p class="payto" id="pay-text"></p>
       <a class="btn primary venmo" id="pay-link" target="_blank" rel="noopener">Pay on Venmo</a>
@@ -442,6 +469,13 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
   var BASE_TITLE = document.title;
   var PREVIEW_KEY = 'wljv-preview-claims-v1';
   var NAME_KEY = 'wljv-donor-name';
+  var PREVIEW_BONUS_KEY = 'wljv-preview-bonus-v1';
+  var MAX_BONUS = 10000;
+  // Bonus boxes after Day 31. "any" lets the supporter type their own amount.
+  var BONUS = [
+    { key: 'b25', amount: 25 }, { key: 'b50', amount: 50 }, { key: 'b100', amount: 100 }, { key: 'any', amount: null }
+  ];
+  var SAMPLE_BONUS = [{ player: 'tobin-w', amount: 25 }, { player: 'austin-f', amount: 50 }, { player: 'luke-h', amount: 20 }];
 
   // Used for the preview. Once connected, the roster comes from the Google Sheet.
   var ROSTER = [
@@ -456,7 +490,13 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
     ['joseph-a', [6, 15]], ['tanner-j', [20, 26, 28]]
   ];
 
-  var state = { status: 'loading', players: [], claims: [], selected: new Set(), lastFetch: 0, busy: false, qrFor: '' };
+  // Players with ready-made Instagram/Facebook graphics in social/.
+  var SOCIAL_IDS = ROSTER.map(function (r) { return r[0]; });
+
+  var state = {
+    status: 'loading', players: [], claims: [], bonusList: [], bonusEnabled: false,
+    selected: new Set(), bonusPicks: new Set(), lastFetch: 0, busy: false, qrFor: ''
+  };
 
   /* ---------- helpers ---------- */
   function $(id) { return document.getElementById(id); }
@@ -481,7 +521,7 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
     set: function (k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} },
     del: function (k) { try { window.localStorage.removeItem(k); } catch (e) {} }
   };
-  function money(n) { return '$' + Number(n).toLocaleString('en-US'); }
+  function money(n) { return '$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
   function plural(n, one, many) { return n === 1 ? one : many; }
   function sum(list) { return list.reduce(function (a, b) { return a + b; }, 0); }
   function sortNum(list) { return list.slice().sort(function (a, b) { return a - b; }); }
@@ -532,20 +572,30 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
     state.claims = (Array.isArray(data.claims) ? data.claims : []).map(function (c) {
       return { player: String(c.player || '').trim().toLowerCase(), day: Number(c.day), name: String(c.name || '').trim().slice(0, 40) || 'A supporter' };
     }).filter(function (c) { return Number.isInteger(c.day) && c.day >= 1 && c.day <= DAYS; });
+    state.bonusList = (Array.isArray(data.bonus) ? data.bonus : []).map(function (b) {
+      return { player: String(b.player || '').trim().toLowerCase(), amount: Number(b.amount) };
+    }).filter(function (b) { return isFinite(b.amount) && b.amount > 0; });
+    // Bonus boxes need version 2 of the Google Sheet script; older scripts don't record them.
+    state.bonusEnabled = !LIVE || Number(data.version) >= 2;
     state.lastFetch = Date.now();
   }
   function sampleClaims() {
     var out = [];
-    SAMPLE.forEach(function (s) { s[1].forEach(function (d) { out.push({ player: s[0], day: d, name: 'Sample supporter' }); }); });
+    SAMPLE.forEach(function (s) { s[1].forEach(function (d) { out.push({ player: s[0], day: d }); }); });
     return out;
   }
-  function previewClaims() {
-    var raw = store.get(PREVIEW_KEY);
+  function previewList(key, fallback) {
+    var raw = store.get(key);
     if (raw) { try { var d = JSON.parse(raw); if (Array.isArray(d)) return d; } catch (e) {} }
-    return sampleClaims();
+    return fallback;
   }
   function previewData() {
-    return { players: ROSTER.map(function (r) { return { id: r[0], name: r[1], venmo: '' }; }), claims: previewClaims() };
+    return {
+      version: 2,
+      players: ROSTER.map(function (r) { return { id: r[0], name: r[1], venmo: '' }; }),
+      claims: previewList(PREVIEW_KEY, sampleClaims()),
+      bonus: previewList(PREVIEW_BONUS_KEY, SAMPLE_BONUS)
+    };
   }
   function fetchJson(url, opts) {
     var ctrl = new AbortController();
@@ -574,13 +624,27 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
   }
   function claimsIndex() {
     var by = {};
-    state.players.forEach(function (p) { by[p.id] = new Map(); });
-    state.claims.forEach(function (c) { var m = by[c.player]; if (m && !m.has(c.day)) m.set(c.day, c.name); });
+    state.players.forEach(function (p) { by[p.id] = new Set(); });
+    state.claims.forEach(function (c) { var m = by[c.player]; if (m) m.add(c.day); });
     return by;
+  }
+  function bonusSums() {
+    var sums = {};
+    state.bonusList.forEach(function (b) { sums[b.player] = (sums[b.player] || 0) + b.amount; });
+    return sums;
+  }
+  function pledgedFor(p, taken, sums) {
+    var t = sums[p.id] || 0;
+    taken.forEach(function (d) { t += d; });
+    return t;
   }
   function isOpen(p) { return !LIVE || !!p.venmo; }
   function currentId() { try { return decodeURIComponent(location.hash.slice(1)).toLowerCase(); } catch (e) { return ''; } }
   function currentPlayer() { var id = currentId(); return state.players.find(function (p) { return p.id === id; }) || null; }
+  function clearPicks() { state.selected.clear(); state.bonusPicks.clear(); }
+  function pickedFixedBonus() {
+    return BONUS.filter(function (b) { return b.amount && state.bonusPicks.has(b.key); }).map(function (b) { return b.amount; });
+  }
 
   /* ---------- rendering ---------- */
   function barFill(el, ratio) { el.style.width = Math.max(0, Math.min(100, ratio * 100)).toFixed(1) + '%'; }
@@ -610,17 +674,18 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
   }
 
   function renderTeam(by) {
-    var pledged = 0, taken = 0;
-    state.players.forEach(function (p) { var m = by[p.id]; taken += m.size; m.forEach(function (_, d) { pledged += d; }); });
+    var pledged = 0, taken = 0, sums = bonusSums();
+    state.players.forEach(function (p) { taken += by[p.id].size; pledged += pledgedFor(p, by[p.id], sums); });
     var goal = state.players.length * FULL;
     $('sb-pledged').textContent = money(pledged);
     $('sb-dates').textContent = taken + '/' + (state.players.length * DAYS);
     $('sb-goal').textContent = money(goal);
     barFill($('sb-bar'), goal ? pledged / goal : 0);
+    $('team-share').hidden = !LIVE;
 
     $('roster').replaceChildren.apply($('roster'), state.players.map(function (p) {
       var m = by[p.id];
-      var total = 0; m.forEach(function (_, d) { total += d; });
+      var total = pledgedFor(p, m, sums);
       var bar = h('i'); barFill(bar, total / FULL);
       return h('li', null,
         h('a', { class: 'card', href: '#' + p.id },
@@ -632,14 +697,17 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
     }));
   }
 
-  function dayLabel(d, takenBy, selected) {
-    if (takenBy) return 'Day ' + d + ', $' + d + ', taken by ' + takenBy;
+  function dayLabel(d, taken, selected) {
+    if (taken) return 'Day ' + d + ', $' + d + ', taken';
     return 'Day ' + d + ', $' + d + (selected ? ', picked' : ', open');
+  }
+  function bonusLabel(b, selected) {
+    return 'Bonus, ' + (b.amount ? '$' + b.amount : 'any amount') + (selected ? ', picked' : '');
   }
 
   function renderPlayer(p, m) {
     var first = firstName(p);
-    var total = 0; m.forEach(function (_, d) { total += d; });
+    var total = pledgedFor(p, m, bonusSums());
     $('p-name').textContent = p.name;
     $('p-pledged').textContent = money(total);
     $('p-dates').textContent = String(m.size);
@@ -648,39 +716,38 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
     var open = isOpen(p);
     $('p-closed').hidden = open;
     $('p-closed').textContent = first + "'s calendar opens soon. Check back shortly.";
-    $('p-hint').hidden = !open || m.size === DAYS;
+    $('p-hint').hidden = !open;
+    $('p-hint').textContent = (m.size === DAYS ? 'Every date is taken.' : 'Tap the open dates you want, then press Continue. Each date costs its number.')
+      + (state.bonusEnabled ? ' The bonus boxes at the end add $25, $50, $100 or any amount.' : '');
+    $('legend-bonus').hidden = !state.bonusEnabled;
 
     // Drop picks that someone else took since the last refresh.
     state.selected.forEach(function (d) { if (m.has(d) || !open) state.selected.delete(d); });
+    if (!open || !state.bonusEnabled) state.bonusPicks.clear();
 
     var tiles = [];
     for (var d = 1; d <= DAYS; d++) {
-      var takenBy = m.get(d);
+      var taken = m.has(d);
       var sel = state.selected.has(d);
       tiles.push(h('button', {
-        type: 'button', class: 'day' + (takenBy ? ' taken' : ''), 'data-day': d,
-        'aria-pressed': takenBy ? null : String(sel),
-        'aria-label': dayLabel(d, takenBy, sel),
-        title: takenBy ? 'Taken by ' + takenBy : null,
-        disabled: !!takenBy || !open
+        type: 'button', class: 'day' + (taken ? ' taken' : ''), 'data-day': d,
+        'aria-pressed': taken ? null : String(sel),
+        'aria-label': dayLabel(d, taken, sel),
+        disabled: taken || !open
       }, h('span', { class: 'd-num' }, h('small', { text: '$' }), String(d))));
     }
-    $('grid').replaceChildren.apply($('grid'), tiles);
-
-    // Supporters, grouped by name.
-    var groups = [], byName = {};
-    sortNum(Array.from(m.keys())).forEach(function (day) {
-      var name = m.get(day), key = name.toLowerCase();
-      if (!byName[key]) { byName[key] = { name: name, days: [] }; groups.push(byName[key]); }
-      byName[key].days.push(day);
+    if (state.bonusEnabled) BONUS.forEach(function (b) {
+      var picked = state.bonusPicks.has(b.key);
+      tiles.push(h('button', {
+        type: 'button', class: 'day bonus', 'data-bonus': b.key,
+        'aria-pressed': String(picked), 'aria-label': bonusLabel(b, picked), disabled: !open
+      },
+        h('span', { class: 'b-tag', text: 'Bonus' }),
+        b.amount
+          ? h('span', { class: 'd-num' }, h('small', { text: '$' }), String(b.amount))
+          : h('span', { class: 'd-num', text: 'Any' })));
     });
-    $('supporters').replaceChildren.apply($('supporters'), groups.map(function (g) {
-      return h('li', null, h('b', { text: g.name }), h('span', { text: daysShort(g.days) }));
-    }));
-    $('supporters').hidden = groups.length === 0;
-    $('no-supporters').hidden = groups.length > 0;
-    $('no-supporters').textContent = 'Be the first name on ' + first + "'s calendar.";
-    $('thanks-title').textContent = groups.length ? 'Thank you' : 'No dates taken yet';
+    $('grid').replaceChildren.apply($('grid'), tiles);
 
     renderShare(p);
   }
@@ -704,6 +771,14 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
     $('share-native').onclick = function () {
       navigator.share({ title: first + "'s Wildcats calendar", text: msg, url: url }).catch(function () {});
     };
+    var hasGraphics = SOCIAL_IDS.indexOf(p.id) >= 0;
+    $('downloads').hidden = !hasGraphics;
+    if (hasGraphics) {
+      $('dl-square').setAttribute('href', 'social/' + p.id + '-square.jpg');
+      $('dl-square').setAttribute('download', p.id + '-wildcats-calendar-post.jpg');
+      $('dl-story').setAttribute('href', 'social/' + p.id + '-story.jpg');
+      $('dl-story').setAttribute('download', p.id + '-wildcats-calendar-story.jpg');
+    }
     if (state.qrFor !== p.id) {
       state.qrFor = p.id;
       var box = $('qr');
@@ -725,40 +800,53 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
   }
 
   function renderSelbar(player) {
-    var show = !!player && state.selected.size > 0 && !$('checkout').open;
+    var n = state.selected.size + state.bonusPicks.size;
+    var show = !!player && n > 0 && !$('checkout').open;
     $('selbar').hidden = !show;
     document.body.classList.toggle('has-selbar', show);
     if (!show) return;
-    var n = state.selected.size;
-    $('sel-count').textContent = n + ' ' + plural(n, 'date', 'dates') + ' picked';
-    $('sel-total').textContent = money(sum(Array.from(state.selected)));
+    $('sel-count').textContent = n + ' ' + plural(n, 'pick', 'picks') + (state.bonusPicks.has('any') ? ' + your amount' : '');
+    $('sel-total').textContent = money(sum(Array.from(state.selected)) + sum(pickedFixedBonus()));
   }
 
   /* ---------- checkout ---------- */
-  var checkout = { player: null, days: [] };
+  var checkout = { player: null, days: [], bonus: [], any: false };
 
   function showError(msg) { var e = $('co-error'); e.textContent = msg; e.hidden = !msg; }
 
+  function customValue() {
+    var raw = String($('custom-amount').value || '').replace(/[$,\s]/g, '');
+    if (!/^\d+$/.test(raw)) return null;
+    var n = Number(raw);
+    return n >= 1 && n <= MAX_BONUS ? n : null;
+  }
+  function checkoutPicks() { return checkout.days.length + checkout.bonus.length + (checkout.any ? 1 : 0); }
+  function checkoutTotal() { return sum(checkout.days) + sum(checkout.bonus) + (checkout.any ? (customValue() || 0) : 0); }
+
   function fillClaimStep() {
-    var p = checkout.player, days = checkout.days, first = firstName(p);
-    var n = days.length;
-    $('co-title').textContent = n
-      ? 'Claim ' + n + ' ' + plural(n, 'date', 'dates') + ' for ' + p.name
-      : 'Pick another date for ' + p.name;
-    $('co-days').replaceChildren.apply($('co-days'), days.map(function (d) { return h('li', { text: 'Day ' + d + ' · $' + d }); }));
-    $('co-total').textContent = money(sum(days));
-    $('donor-help').textContent = 'Shown on ' + first + "'s calendar so the family knows who to thank.";
+    var p = checkout.player, first = firstName(p);
+    $('co-title').textContent = checkoutPicks() ? 'Your gift for ' + p.name : 'Pick another date for ' + p.name;
+    var chips = checkout.days.map(function (d) { return h('li', { text: 'Day ' + d + ' · $' + d }); })
+      .concat(checkout.bonus.map(function (a) { return h('li', { text: 'Bonus · $' + a }); }))
+      .concat(checkout.any ? [h('li', { text: 'Bonus · your amount' })] : []);
+    $('co-days').replaceChildren.apply($('co-days'), chips);
+    $('custom-field').hidden = !checkout.any;
+    $('co-total').textContent = money(checkoutTotal());
+    $('donor-help').textContent = 'So ' + first + "'s family knows who to thank. Your name isn't shown on the site.";
     $('co-payto').textContent = LIVE
       ? "You'll pay " + first + "'s family on Venmo (@" + p.venmo + ') on the next step.'
       : "You'll pay " + first + "'s family on Venmo on the next step.";
-    $('co-submit').disabled = n === 0;
+    $('co-submit').disabled = checkoutPicks() === 0;
   }
 
   function openCheckout() {
     var p = currentPlayer();
-    if (!p || !state.selected.size) return;
+    if (!p || (!state.selected.size && !state.bonusPicks.size)) return;
     checkout.player = p;
     checkout.days = sortNum(Array.from(state.selected));
+    checkout.bonus = pickedFixedBonus();
+    checkout.any = state.bonusPicks.has('any');
+    $('custom-amount').value = '';
     fillClaimStep();
     showError('');
     $('co-step-claim').hidden = false;
@@ -767,17 +855,22 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
     if (remembered && !$('donor-name').value) $('donor-name').value = remembered;
     $('checkout').showModal();
     renderSelbar(p);
-    if (!$('donor-name').value) $('donor-name').focus();
+    if (checkout.any) $('custom-amount').focus();
+    else if (!$('donor-name').value) $('donor-name').focus();
   }
 
   function venmoUrl(handle, amount, note) {
     return 'https://venmo.com/' + encodeURIComponent(handle) + '?txn=pay&amount=' + amount + '&note=' + encodeURIComponent(note);
   }
 
-  function showPayStep(p, days) {
-    var total = sum(days), first = firstName(p);
-    var note = 'Wildcats JV calendar - ' + p.name + ' - ' + daysShort(days);
-    $('pay-text').textContent = 'Send ' + money(total) + ' to ' + first + "'s family to finish. Your " + plural(days.length, 'date is', 'dates are') + ' held for you.';
+  function showPayStep(p, days, bonus) {
+    var bonusTotal = sum(bonus), total = sum(days) + bonusTotal, first = firstName(p);
+    var parts = [];
+    if (days.length) parts.push(daysShort(days));
+    if (bonus.length) parts.push('bonus ' + money(bonusTotal));
+    var note = 'Wildcats JV calendar - ' + p.name + ' - ' + parts.join(' + ');
+    $('pay-text').textContent = 'Send ' + money(total) + ' to ' + first + "'s family to finish."
+      + (days.length ? ' Your ' + plural(days.length, 'date is', 'dates are') + ' held for you.' : '');
     var link = $('pay-link');
     link.textContent = 'Pay ' + money(total) + ' on Venmo';
     if (LIVE && p.venmo) {
@@ -797,39 +890,51 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
     link.focus();
   }
 
-  function claim(p, days, name) {
+  function claim(p, days, bonus, name) {
     if (!LIVE) {
       var m = claimsIndex()[p.id];
       var taken = days.filter(function (d) { return m.has(d); });
       if (taken.length) return Promise.resolve({ ok: false, error: 'taken', taken: taken });
-      days.forEach(function (d) { state.claims.push({ player: p.id, day: d, name: name }); });
+      days.forEach(function (d) { state.claims.push({ player: p.id, day: d }); });
+      bonus.forEach(function (a) { state.bonusList.push({ player: p.id, amount: a }); });
       store.set(PREVIEW_KEY, JSON.stringify(state.claims));
+      store.set(PREVIEW_BONUS_KEY, JSON.stringify(state.bonusList));
       return Promise.resolve({ ok: true });
     }
-    return apiPost({ action: 'claim', player: p.id, days: days, name: name });
+    return apiPost({ action: 'claim', player: p.id, days: days, bonus: bonus, name: name });
   }
 
   function onSubmit(e) {
     e.preventDefault();
     if (state.busy) return;
     var p = checkout.player, days = checkout.days.slice();
+    var custom = checkout.any ? customValue() : null;
+    if (checkout.any && custom === null) {
+      showError('Enter your bonus amount in whole dollars, from $1 to ' + money(MAX_BONUS) + '.');
+      $('custom-amount').focus();
+      return;
+    }
+    var bonus = checkout.bonus.concat(custom ? [custom] : []);
     var name = $('donor-name').value.replace(/\s+/g, ' ').trim();
     if (!name) { showError('Add your name so the family knows who to thank.'); $('donor-name').focus(); return; }
-    if (!days.length) return;
+    if (!days.length && !bonus.length) return;
     store.set(NAME_KEY, name);
     showError('');
     state.busy = true;
     var btn = $('co-submit');
     btn.disabled = true; btn.textContent = 'Saving…';
-    claim(p, days, name).catch(function () { return { ok: false, error: 'network' }; }).then(function (res) {
+    claim(p, days, bonus, name).catch(function () { return { ok: false, error: 'network' }; }).then(function (res) {
       state.busy = false;
-      btn.textContent = 'Claim dates'; btn.disabled = false;
+      btn.textContent = 'Save my picks'; btn.disabled = false;
       res = res || { ok: false, error: 'network' };
       if (res.ok) {
-        if (LIVE) days.forEach(function (d) { state.claims.push({ player: p.id, day: d, name: name }); });
-        state.selected.clear();
+        if (LIVE) {
+          days.forEach(function (d) { state.claims.push({ player: p.id, day: d }); });
+          bonus.forEach(function (a) { state.bonusList.push({ player: p.id, amount: a }); });
+        }
+        clearPicks();
         render();
-        showPayStep(p, days);
+        showPayStep(p, days, bonus);
         if (LIVE) refresh();
         return;
       }
@@ -840,18 +945,19 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
         checkout.days = checkout.days.filter(function (d) { return taken.indexOf(d) < 0; });
         render();
         fillClaimStep();
-        showError(checkout.days.length
-          ? daysText(taken) + (taken.length > 1 ? ' were' : ' was') + ' just taken by someone else, so we removed ' + (taken.length > 1 ? 'them' : 'it') + '. Your new total is ' + money(sum(checkout.days)) + '.'
+        showError(checkoutPicks()
+          ? daysText(taken) + (taken.length > 1 ? ' were' : ' was') + ' just taken by someone else, so we removed ' + (taken.length > 1 ? 'them' : 'it') + '. Your new total is ' + money(checkoutTotal()) + '.'
           : daysText(taken) + (taken.length > 1 ? ' were' : ' was') + ' just taken by someone else. Close this and pick another date.');
         return;
       }
       var messages = {
         name_required: 'Add your name so the family knows who to thank.',
+        bad_bonus: 'Enter your bonus amount in whole dollars, from $1 to ' + money(MAX_BONUS) + '.',
         not_open: firstName(p) + "'s calendar isn't open yet. Check back soon.",
         unknown_player: "We couldn't find this player's calendar. Refresh the page and try again.",
         busy: 'Lots of people are picking dates right now. Wait a few seconds and try again.'
       };
-      showError(messages[res.error] || "We couldn't confirm your dates. Refresh the page to see if they were saved before you pay.");
+      showError(messages[res.error] || "We couldn't confirm your picks. Refresh the page to see if they were saved before you pay.");
     });
   }
 
@@ -861,16 +967,24 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
   $('grid').addEventListener('click', function (e) {
     var b = e.target.closest('button.day');
     if (!b || b.disabled) return;
-    var d = Number(b.getAttribute('data-day'));
-    if (state.selected.has(d)) state.selected.delete(d); else state.selected.add(d);
-    var sel = state.selected.has(d);
+    var key = b.getAttribute('data-bonus'), sel;
+    if (key) {
+      if (state.bonusPicks.has(key)) state.bonusPicks.delete(key); else state.bonusPicks.add(key);
+      sel = state.bonusPicks.has(key);
+      b.setAttribute('aria-label', bonusLabel(BONUS.find(function (x) { return x.key === key; }), sel));
+    } else {
+      var d = Number(b.getAttribute('data-day'));
+      if (state.selected.has(d)) state.selected.delete(d); else state.selected.add(d);
+      sel = state.selected.has(d);
+      b.setAttribute('aria-label', dayLabel(d, false, sel));
+    }
     b.setAttribute('aria-pressed', String(sel));
-    b.setAttribute('aria-label', dayLabel(d, null, sel));
     renderSelbar(currentPlayer());
   });
-  $('sel-clear').addEventListener('click', function () { state.selected.clear(); render(); });
+  $('sel-clear').addEventListener('click', function () { clearPicks(); render(); });
   $('sel-go').addEventListener('click', openCheckout);
   $('co-form').addEventListener('submit', onSubmit);
+  $('custom-amount').addEventListener('input', function () { showError(''); $('co-total').textContent = money(checkoutTotal()); });
   $('co-cancel').addEventListener('click', closeCheckout);
   $('pay-done').addEventListener('click', closeCheckout);
   $('checkout').addEventListener('close', function () { showError(''); render(); });
@@ -886,10 +1000,10 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
   $('share-copy').addEventListener('click', function () { copyText($('share-url'), 'Link'); });
   $('retry').addEventListener('click', function () { state.status = 'loading'; render(); refresh(); });
   $('preview-reset').addEventListener('click', function () {
-    store.del(PREVIEW_KEY); state.selected.clear(); applyData(previewData()); render(); toast('Preview reset');
+    store.del(PREVIEW_KEY); store.del(PREVIEW_BONUS_KEY); clearPicks(); applyData(previewData()); render(); toast('Preview reset');
   });
   window.addEventListener('hashchange', function () {
-    state.selected.clear();
+    clearPicks();
     if ($('checkout').open) $('checkout').close();
     render();
     window.scrollTo(0, 0);

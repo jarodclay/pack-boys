@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wildcats calendar graphic</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Condensed:wght@600;700&family=Graduate&family=Yellowtail&display=swap">
+<style>
+/* Social graphic template. render.js opens this with ?kind=square|story|facebook&player=<id>&name=<name>. */
+:root{--crimson-a:#A3182D;--crimson-b:#470713;--ink:#18151B;--soft:#F8E4E7;--pink:#F6CDD3;--accent:#A3172D;--white:#FFFFFF}
+*{box-sizing:border-box;margin:0;padding:0}
+body.square{--w:1080px;--h:1080px;--pad:64px;--logo:150px;--school:24px;--mascot:104px;--sub:30px;--eyebrow:32px;--name:100px;--tile:72px;--gap:8px;--qr:286px;--qrpad:16px;--scan:28px;--how:28px;--url:23px}
+body.story{--w:1080px;--h:1920px;--pad:80px;--logo:200px;--school:30px;--mascot:134px;--sub:38px;--eyebrow:42px;--name:128px;--tile:96px;--gap:12px;--qr:230px;--qrpad:18px;--scan:36px;--how:36px;--url:28px}
+body.facebook{--w:1200px;--h:630px;--pad:52px;--logo:124px;--school:20px;--mascot:84px;--sub:24px;--eyebrow:24px;--name:50px;--tile:60px;--gap:7px;--how:23px;--url:20px}
+html,body{width:var(--w);height:var(--h);overflow:hidden}
+body{position:relative;color:var(--white);font-family:"Barlow",sans-serif;background:radial-gradient(120% 95% at 12% 0%,var(--crimson-a) 0%,var(--crimson-b) 78%)}
+body::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 2px,transparent 2px 24px)}
+.page{position:relative;width:100%;height:100%;display:flex;flex-direction:column;gap:34px;padding:var(--pad)}
+.brand{display:flex;align-items:center;gap:26px}
+.brand img{height:var(--logo);width:auto;filter:drop-shadow(0 8px 18px rgba(0,0,0,.45))}
+.brand-text{display:grid;gap:4px}
+.school{font:600 var(--school)/1 "Barlow Condensed",sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--pink)}
+.mascot{font-family:"Yellowtail",cursive;font-size:var(--mascot);line-height:.95;padding-bottom:4px;text-shadow:0 4px 0 rgba(0,0,0,.25)}
+.sub{font-family:"Graduate",serif;font-size:var(--sub);letter-spacing:.04em;text-transform:uppercase}
+.headline{display:grid;gap:10px}
+.eyebrow{font:700 var(--eyebrow)/1 "Barlow Condensed",sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--pink)}
+.name{font-family:"Graduate",serif;font-size:var(--name);line-height:1.02;text-transform:uppercase;white-space:nowrap}
+.name.tagline{font-size:calc(var(--name) * .6);white-space:normal;line-height:1.1}
+.main{display:flex;align-items:center;gap:44px}
+.cal{display:grid;grid-template-columns:repeat(7,var(--tile));gap:var(--gap);flex:none}
+.t{width:var(--tile);height:var(--tile);border-radius:calc(var(--tile) * .16);background:var(--white);color:var(--ink);display:grid;place-items:center;align-content:center;font:700 calc(var(--tile) * .42)/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 3px 0 rgba(0,0,0,.18)}
+.t small{font-size:.58em;color:var(--accent);position:relative;top:-.35em;margin-right:1px}
+.t.b{background:var(--soft);gap:3px}
+.t.b i{font:600 calc(var(--tile) * .15)/1 "Barlow Condensed",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-style:normal}
+.t.b span{font-size:.9em}
+.side{display:grid;justify-items:center;gap:14px;flex:1}
+.qr{background:var(--white);border-radius:18px;padding:var(--qrpad);line-height:0;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.qr img,.qr canvas{width:var(--qr) !important;height:var(--qr) !important;display:block}
+.scan{font:700 var(--scan)/1.15 "Barlow Condensed",sans-serif;letter-spacing:.12em;text-transform:uppercase;text-align:center}
+.foot{margin-top:auto;display:grid;gap:10px}
+.how{font-size:var(--how);line-height:1.35;font-weight:500}
+.how b{font-weight:700}
+.url{font:600 var(--url)/1.2 "Barlow Condensed",sans-serif;letter-spacing:.04em;color:var(--pink)}
+
+/* story: one centered column, clear of Instagram's top and bottom bars */
+body.story .page{align-items:center;text-align:center;padding-top:170px;padding-bottom:220px;gap:40px}
+body.story .brand{justify-content:center}
+body.story .brand-text{text-align:left}
+body.story .main{flex-direction:column;gap:46px}
+body.story .side{display:flex;align-items:center;gap:30px}
+body.story .scan{text-align:left}
+body.story .scan span,body.story .tagline span,body.facebook .tagline span{display:block}
+body.story .foot{justify-items:center}
+
+/* facebook (wide): words on the left, calendar on the right, no QR */
+body.facebook .page{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto 1fr;column-gap:48px;row-gap:22px}
+body.facebook .brand{grid-column:1}
+body.facebook .headline{grid-column:1}
+body.facebook .main{grid-column:2;grid-row:1 / span 3;align-self:center}
+body.facebook .side{display:none}
+body.facebook .foot{grid-column:1;align-self:end}
+body.facebook .name.tagline{font-size:var(--name)}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="brand">
+    <img src="../../wildcat.png" alt="">
+    <div class="brand-text">
+      <div class="school">West Lake Middle School</div>
+      <div class="mascot">Wildcats</div>
+      <div class="sub">JV Baseball · 2027</div>
+    </div>
+  </div>
+  <div class="headline">
+    <div class="eyebrow" id="eyebrow"></div>
+    <div class="name" id="name"></div>
+  </div>
+  <div class="main">
+    <div class="cal" id="cal"></div>
+    <div class="side">
+      <div class="qr" id="qr"></div>
+      <div class="scan"><span>Scan to</span> <span>pick a date</span></div>
+    </div>
+  </div>
+  <div class="foot">
+    <div class="how">Pick a date and give that day's amount: <b>Day 12 is $12.</b> Bonus boxes add $25, $50, $100 or any amount.</div>
+    <div class="url" id="url"></div>
+  </div>
+</div>
+<script src="qrcode.min.js"></script>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var kind = q.get('kind') || 'square', id = q.get('player') || '', name = q.get('name') || '';
+  var base = 'https://jarodclay.github.io/pack-boys/fundraiser/';
+  var url = id ? base + '#' + id : base;
+  document.body.className = kind;
+  document.getElementById('eyebrow').textContent = id ? 'Help fill my calendar' : '31-day calendar fundraiser';
+  var nameEl = document.getElementById('name');
+  if (id) nameEl.textContent = name;
+  else {
+    var a = document.createElement('span'); a.textContent = 'Pick a player.';
+    var b = document.createElement('span'); b.textContent = 'Pick a date.';
+    nameEl.append(a, ' ', b); nameEl.classList.add('tagline');
+  }
+  document.getElementById('url').textContent = url.replace('https://', '');
+
+  var cal = document.getElementById('cal');
+  for (var d = 1; d <= 31; d++) {
+    var t = document.createElement('div'); t.className = 't';
+    var s = document.createElement('small'); s.textContent = '$';
+    var n = document.createElement('span'); n.append(s, String(d));
+    t.append(n); cal.append(t);
+  }
+  ['$25', '$50', '$100', 'Any'].forEach(function (v) {
+    var t = document.createElement('div'); t.className = 't b';
+    var i = document.createElement('i'); i.textContent = 'Bonus';
+    var sp = document.createElement('span'); sp.textContent = v;
+    t.append(i, sp); cal.append(t);
+  });
+
+  if (kind !== 'facebook') {
+    new QRCode(document.getElementById('qr'), { text: url, width: 600, height: 600, colorDark: '#000000', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+  }
+
+  document.fonts.ready.then(function () {
+    // Shrink a long player name until it fits on one line.
+    var size = parseFloat(getComputedStyle(nameEl).fontSize), box = nameEl.parentElement;
+    while (id && nameEl.scrollWidth > box.clientWidth && size > 20) { size -= 2; nameEl.style.fontSize = size + 'px'; }
+    document.body.setAttribute('data-ready', '1');
+  });
+})();
+</script>
+</body>
+</html>
