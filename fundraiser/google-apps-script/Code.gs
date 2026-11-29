@@ -27,7 +27,7 @@ const STARTING_ROSTER = [
   ['tobin-w', 'Tobin W.'],
   ['chase-d', 'Chase D.'],
   ['whitaker-m', 'Whitaker M.'],
-  ['luke-v', 'Luke V.'],
+  ['luke-v', 'David Luke V.'],
   ['tanner-j', 'Tanner J.'],
   ['joseph-a', 'Joseph A.'],
   ['anthony-a', 'Anthony A.'],
