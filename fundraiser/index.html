@@ -12,6 +12,8 @@
 <meta name="description" content="Pick a date on a West Lake Wildcats JV baseball player's calendar and give that day's amount.">
 <meta property="og:title" content="Wildcats JV Baseball Calendar Fundraiser">
 <meta property="og:description" content="Pick a date on a player's calendar and give that day's amount. Day 12 is $12.">
+<meta property="og:image" content="https://jarodclay.github.io/pack-boys/fundraiser/wildcat.png">
+<link rel="icon" type="image/png" href="wildcat.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&family=Graduate&family=Yellowtail&display=swap">
@@ -81,16 +83,13 @@ a{color:var(--accent-ink)}
 /* ---------- masthead ---------- */
 .hero{background:radial-gradient(130% 160% at 12% 0%,var(--hero-a) 0%,var(--hero-b) 70%);color:var(--on-hero);margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 26px);padding-bottom:26px}
 .hero-in{display:flex;align-items:center;gap:18px 22px}
-.plate{width:104px;height:104px;flex:none;overflow:visible}
-.plate .bat{fill:var(--wood)}
-.plate .plate-shape{fill:var(--plate);stroke:var(--plate-edge);stroke-width:4;stroke-linejoin:round}
-.plate .plate-text{fill:var(--accent);font-family:var(--font-display);font-size:34px;stroke:var(--plate-edge);stroke-width:1.2;paint-order:stroke}
+.logo{height:122px;width:auto;flex:none;filter:drop-shadow(0 5px 12px rgba(0,0,0,.35))}
 .hero h1{margin:0;display:grid;gap:2px;font-weight:400;min-width:0}
 .hero .school{font-family:var(--font-cond);font-weight:600;font-size:15px;letter-spacing:.16em;text-transform:uppercase;color:var(--hero-muted)}
 .hero .mascot{font-family:var(--font-script);font-size:clamp(50px,13vw,80px);line-height:.95;padding-bottom:4px;text-shadow:0 3px 0 rgba(0,0,0,.22)}
 .hero .sub{font-family:var(--font-display);font-size:clamp(12.5px,3.3vw,16px);letter-spacing:.05em;text-transform:uppercase}
 body.is-player .hero{padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:14px}
-body.is-player .plate{width:58px;height:58px}
+body.is-player .logo{height:70px}
 body.is-player .hero .mascot{font-size:clamp(36px,9vw,48px)}
 body.is-player .hero .school{font-size:13px}
 
@@ -243,7 +242,8 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
 
 @media (max-width:420px){
   .hero-in{gap:14px}
-  .plate{width:80px;height:80px}
+  .logo{height:96px}
+  body.is-player .logo{height:62px}
   .sb-cell{padding-inline:8px}
 }
 @media (prefers-reduced-motion: reduce){
@@ -254,12 +254,7 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
 <body>
 <header class="hero">
   <div class="wrap hero-in">
-    <svg class="plate" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
-      <g transform="rotate(-38 60 60)"><path class="bat" d="M58 117 L62 117 L65.5 47 Q66 5 60 2 Q54 5 54.5 47 Z"/><ellipse class="bat" cx="60" cy="118" rx="5" ry="2.6"/></g>
-      <g transform="rotate(38 60 60)"><path class="bat" d="M58 117 L62 117 L65.5 47 Q66 5 60 2 Q54 5 54.5 47 Z"/><ellipse class="bat" cx="60" cy="118" rx="5" ry="2.6"/></g>
-      <path class="plate-shape" d="M22 26 H98 V66 L60 102 L22 66 Z"/>
-      <text class="plate-text" x="60" y="70" text-anchor="middle">WL</text>
-    </svg>
+    <img class="logo" src="wildcat.png" width="212" height="250" alt="West Lake Wildcats logo">
     <h1>
       <span class="school">West Lake Middle School</span>
       <span class="mascot">Wildcats</span>
