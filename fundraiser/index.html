@@ -43,6 +43,8 @@ window.FUNDRAISER_CONFIG = {
   --wood:#D2A36A; --plate:#FFFFFF; --plate-edge:#18151B;
   --ok:#17784A; --warn-soft:#FFF3D6; --warn-ink:#6E4C00;
   --qr-bg:#FFFFFF;
+  --grass-a:#2E7A3B; --grass-b:#388C46; --clay:#B96B3B; --chalk:#F6F3EC;
+  --bulb:#FFF8E8; --glow:rgba(255,236,200,.42); --bank:#2A0A12; --pole:rgba(20,6,10,.55);
   --font-display:"Graduate","Rockwell","Georgia",serif;
   --font-script:"Yellowtail","Brush Script MT","Segoe Script",cursive;
   --font-cond:"Barlow Condensed","Arial Narrow","Helvetica Neue",sans-serif;
@@ -59,6 +61,8 @@ window.FUNDRAISER_CONFIG = {
     --wood:#C2925A; --plate:#F4F2F5; --plate-edge:#060507;
     --ok:#4CC28A; --warn-soft:#2E2510; --warn-ink:#F2C766;
     --qr-bg:#FFFFFF;
+    --grass-a:#25652F; --grass-b:#2D7438; --clay:#A05C33; --chalk:#ECE8E0;
+    --bulb:#FFF8E8; --glow:rgba(255,236,200,.36); --bank:#1E060C; --pole:rgba(10,3,5,.6);
     color-scheme:dark;
   }
 }
@@ -71,6 +75,8 @@ window.FUNDRAISER_CONFIG = {
   --wood:#C2925A; --plate:#F4F2F5; --plate-edge:#060507;
   --ok:#4CC28A; --warn-soft:#2E2510; --warn-ink:#F2C766;
   --qr-bg:#FFFFFF;
+  --grass-a:#25652F; --grass-b:#2D7438; --clay:#A05C33; --chalk:#ECE8E0;
+  --bulb:#FFF8E8; --glow:rgba(255,236,200,.36); --bank:#1E060C; --pole:rgba(10,3,5,.6);
   color-scheme:dark;
 }
 
@@ -81,14 +87,39 @@ a{color:var(--accent-ink)}
 .wrap{max-width:980px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 
 /* ---------- masthead ---------- */
-.hero{background:radial-gradient(130% 160% at 12% 0%,var(--hero-a) 0%,var(--hero-b) 70%);color:var(--on-hero);margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 26px);padding-bottom:26px}
-.hero-in{display:flex;align-items:center;gap:18px 22px}
+.hero{--field-h:clamp(130px,14vw,200px);position:relative;overflow:hidden;background:radial-gradient(45% 70% at 88% 0%,var(--glow),transparent 70%),radial-gradient(130% 160% at 12% 0%,var(--hero-a) 0%,var(--hero-b) 70%);color:var(--on-hero);margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 26px);padding-bottom:calc(var(--field-h) * .62)}
+.hero-in{position:relative;z-index:2;display:flex;align-items:center;gap:18px 22px}
+.hero h1{text-shadow:0 2px 10px rgba(0,0,0,.25)}
+
+/* night-game ballpark drawn under the masthead */
+.field{position:absolute;left:0;bottom:0;width:100%;height:var(--field-h);z-index:1;display:block;pointer-events:none;-webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 44%);mask-image:linear-gradient(to bottom,transparent 0%,#000 44%)}
+.field .ga{fill:var(--grass-a)}
+.field .gb{fill:var(--grass-b)}
+.field .clay{fill:var(--clay)}
+.field .chalk{fill:var(--chalk)}
+.field .line{fill:none;stroke:var(--chalk);stroke-width:3;stroke-linecap:round}
+.field .box{fill:none;stroke:var(--chalk);stroke-width:2;opacity:.85}
+.field .lit-0{stop-color:var(--bulb);stop-opacity:.16}
+.field .lit-1{stop-color:var(--bulb);stop-opacity:0}
+.light{position:absolute;top:16px;z-index:1;width:96px;height:170px;pointer-events:none;display:none}
+.light::before{content:"";position:absolute;left:50%;top:20px;width:260px;height:260px;transform:translate(-50%,-50%);background:radial-gradient(circle,var(--glow) 0,transparent 62%)}
+.light::after{content:"";position:absolute;left:50%;top:40px;bottom:0;width:6px;transform:translateX(-50%);background:linear-gradient(var(--pole),transparent)}
+.light .bank{position:absolute;left:50%;top:0;z-index:1;transform:translateX(-50%);width:80px;height:40px;border-radius:5px;background-color:var(--bank);background-image:radial-gradient(circle,var(--bulb) 0 3.3px,transparent 3.9px);background-size:13px 13px;background-position:1.5px 1px;box-shadow:0 0 22px 6px var(--glow)}
+.light-l{left:max(24px,3vw)}
+.light-r{right:max(24px,3vw)}
+@media (min-width:900px){.light-r{display:block}}
+@media (min-width:1220px){.light-l{display:block}}
+body.is-player .light{display:none}
 .logo{height:122px;width:auto;flex:none;filter:drop-shadow(0 5px 12px rgba(0,0,0,.35))}
 .hero h1{margin:0;display:grid;gap:2px;font-weight:400;min-width:0}
 .hero .school{font-family:var(--font-cond);font-weight:600;font-size:15px;letter-spacing:.16em;text-transform:uppercase;color:var(--hero-muted)}
 .hero .mascot{font-family:var(--font-script);font-size:clamp(50px,13vw,80px);line-height:.95;padding-bottom:4px;text-shadow:0 3px 0 rgba(0,0,0,.22)}
 .hero .sub{font-family:var(--font-display);font-size:clamp(12.5px,3.3vw,16px);letter-spacing:.05em;text-transform:uppercase}
-body.is-player .hero{padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:14px}
+body.is-player .hero{--field-h:clamp(92px,11vw,140px);padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:calc(var(--field-h) * .58)}
+@media (min-width:900px){
+  .hero{padding-bottom:calc(var(--field-h) * .78)}
+  body.is-player .hero{padding-bottom:calc(var(--field-h) * .72)}
+}
 body.is-player .logo{height:70px}
 body.is-player .hero .mascot{font-size:clamp(36px,9vw,48px)}
 body.is-player .hero .school{font-size:13px}
@@ -253,6 +284,25 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
 </head>
 <body>
 <header class="hero">
+  <div class="light light-l" aria-hidden="true"><span class="bank"></span></div>
+  <div class="light light-r" aria-hidden="true"><span class="bank"></span></div>
+  <svg class="field" viewBox="0 0 1440 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
+    <defs>
+      <radialGradient id="field-lit" cx="50%" cy="45%" r="60%"><stop offset="0" class="lit-0"/><stop offset="1" class="lit-1"/></radialGradient>
+    </defs>
+    <rect class="ga" width="1440" height="300"/>
+    <path class="gb" d="M0 11H1440V33H0ZM0 62H1440V99H0ZM0 141H1440V189H0ZM0 242H1440V300H0Z"/>
+    <path class="clay" d="M1050 196A330 120 0 0 0 390 196L720 262Z"/>
+    <path class="ga" d="M720 236L968 192L720 150L472 192Z"/>
+    <ellipse class="clay" cx="720" cy="190" rx="30" ry="9"/>
+    <rect class="chalk" x="711" y="188" width="18" height="2.5"/>
+    <ellipse class="clay" cx="720" cy="253" rx="105" ry="30"/>
+    <path class="line" d="M720 250L1440 101M720 250L0 101"/>
+    <path class="box" d="M672 242H702L700 262H668ZM738 242H768L772 262H740Z"/>
+    <path class="chalk" d="M710 247H730V251L720 256L710 251Z"/>
+    <path class="chalk" d="M990 192L1000 188L1010 192L1000 196ZM712 140L720 137L728 140L720 143ZM430 192L440 188L450 192L440 196Z"/>
+    <rect width="1440" height="300" fill="url(#field-lit)"/>
+  </svg>
   <div class="wrap hero-in">
     <img class="logo" src="wildcat.png" width="212" height="250" alt="West Lake Wildcats logo">
     <h1>
