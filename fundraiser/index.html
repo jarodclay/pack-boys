@@ -328,7 +328,6 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
       <p class="eyebrow">Wildcats JV · 31-day calendar</p>
       <h2 id="p-name">Player</h2>
       <div class="p-stats">
-        <span><b id="p-pledged">$0</b> pledged</span>
         <span><b id="p-dates">0</b> of 31 dates taken</span>
         <span>Full calendar: <b>$496</b></span>
       </div>
@@ -685,13 +684,12 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
 
     $('roster').replaceChildren.apply($('roster'), state.players.map(function (p) {
       var m = by[p.id];
-      var total = pledgedFor(p, m, sums);
-      var bar = h('i'); barFill(bar, total / FULL);
+      var bar = h('i'); barFill(bar, m.size / DAYS);
       return h('li', null,
         h('a', { class: 'card', href: '#' + p.id },
           h('span', { class: 'card-name', text: p.name }),
           h('span', { class: 'bar', 'aria-hidden': 'true' }, bar),
-          h('span', { class: 'card-meta' }, h('b', { text: money(total) }), ' pledged · ' + m.size + ' of ' + DAYS + ' dates'),
+          h('span', { class: 'card-meta' }, h('b', { text: String(m.size) }), ' of ' + DAYS + ' dates taken'),
           isOpen(p) ? null : h('span', { class: 'chip', text: 'Opens soon' })
         ));
     }));
@@ -707,11 +705,10 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
 
   function renderPlayer(p, m) {
     var first = firstName(p);
-    var total = pledgedFor(p, m, bonusSums());
+    // Dollar amounts stay in the sheet; the page only shows how full the calendar is.
     $('p-name').textContent = p.name;
-    $('p-pledged').textContent = money(total);
     $('p-dates').textContent = String(m.size);
-    barFill($('p-bar'), total / FULL);
+    barFill($('p-bar'), m.size / DAYS);
 
     var open = isOpen(p);
     $('p-closed').hidden = open;
