@@ -57,6 +57,7 @@ OUTLINE = 1.0           # black outline inside the gray edge
 MIN_FEATURE = 0.45      # thinnest color stripe kept (about one 0.4 mm nozzle line)
 
 LOGO_HEIGHT = 40.0      # design 1: height of the wildcat head (tab not included)
+LOGO_MIN_LINE = 0.36    # design 1: the logo's finest lines are thickened to this
 BALL_DIAMETER = 26.0    # design 2: the clawed baseball (white part)
 PAW_PAD = 16.0          # design 3: the baseball pad of the paw
 BAT_LENGTH = 33.0       # design 4: each bat
@@ -245,60 +246,142 @@ def framed(content, outline=OUTLINE, rim=RIM, smooth=0.0):
 
 # ---------------------------------------------------------------- designs
 def logo_regions():
-    """Trace the logo image into four nested color areas."""
+    """Trace the logo image into color areas, keeping its fine lines.
+
+    Lines thinner than LOGO_MIN_LINE (the eye, brow highlights, mouth lines)
+    are thickened just enough to print instead of being dropped."""
+    from scipy import ndimage as ndi
+    from skimage.morphology import skeletonize
+
     img = Image.open(LOGO_PATH).convert('RGB')
-    S = 8
+    S = 8                                   # work at 8x the image's resolution
     W, H = img.size
-    big = np.asarray(img.resize((W * S, H * S), Image.LANCZOS), dtype=np.float64)
+    # bilinear, not a sharpening filter: sharpening rings bright next to dark
+    # edges, and that ringing would read as white specks
+    big = np.asarray(img.resize((W * S, H * S), Image.BILINEAR), dtype=np.float64)
     lum = big.mean(axis=2)
     chroma = big[:, :, 0] - (big[:, :, 1] + big[:, :, 2]) / 2.0
     # reference colors in (brightness, redness) space; redness counts triple
     # so dark/light anti-aliasing is not mistaken for maroon
     ref = np.array([[250, 0], [197, 0], [4, 0], [74, 57]], dtype=np.float64)
-    names = ['white', 'gray', 'black', 'maroon']
     d = (lum[..., None] - ref[:, 0]) ** 2 + (3 * (chroma[..., None] - ref[:, 1])) ** 2
-    lab = d.argmin(axis=2)          # 0 white, 1 gray, 2 black, 3 maroon
+    lab = d.argmin(axis=2) + 1              # 1 white, 2 gray, 3 black, 4 maroon
 
     # background = the white that touches the image border
-    n, cc = cv2.connectedComponents((lab == 0).astype(np.uint8), connectivity=4)
+    _, cc = cv2.connectedComponents((lab == 1).astype(np.uint8), connectivity=4)
     border = np.unique(np.concatenate([cc[0], cc[-1], cc[:, 0], cc[:, -1]]))
-    bg = np.isin(cc, border[border > 0]) & (lab == 0)
-    lab = lab + 1                    # 1 white, 2 gray, 3 black, 4 maroon
-    lab[bg] = 0
+    lab[np.isin(cc, border[border > 0]) & (lab == 1)] = 0
+    rows = np.nonzero(lab)[0]
+    mm = LOGO_HEIGHT / (rows.max() - rows.min() + 1)       # mm per working pixel
 
-    rows, cols = np.nonzero(lab)
-    mm_per_px = LOGO_HEIGHT / (rows.max() - rows.min() + 1)
+    def disk(r):
+        r = max(1, int(round(r)))
+        return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
 
-    # remove color stripes too thin to print; give their pixels to neighbours
-    r_px = max(1, int(round(MIN_FEATURE / 2.0 / mm_per_px)))
-    kern = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r_px + 1, 2 * r_px + 1))
-    for _ in range(2):
-        for k in (2, 1, 4, 3):       # gray (anti-alias halos) first
-            m = (lab == k).astype(np.uint8)
-            opened = cv2.morphologyEx(m, cv2.MORPH_OPEN, kern)
-            removed = (m == 1) & (opened == 0)
-            if not removed.any():
-                continue
-            from scipy import ndimage as ndi
+    def opened(k, r):
+        m = (lab == k).astype(np.uint8)
+        return (m == 1), cv2.morphologyEx(m, cv2.MORPH_OPEN, disk(r)) == 1
+
+    def give_away(removed, k):
+        """Hand pixels of color k to the nearest other color."""
+        if removed.any():
             _, idx = ndi.distance_transform_edt(lab == k, return_indices=True)
             lab[removed] = lab[idx[0][removed], idx[1][removed]]
+
+    # 1. thin gray is mostly blur: the soft edge between white and black or
+    #    maroon, or a fine white line (eyelid, brow) too thin in the image to
+    #    reach full white. Real gray -- the outline and the fur shading -- is
+    #    wide. So thin gray right next to a wide gray area stays gray (it is a
+    #    tip of real gray); any other thin gray pixel takes whichever of white,
+    #    black or maroon its color is closest to. "Right next to" is measured
+    #    along the gray, so the long chains of blurred edge pixels that line a
+    #    white highlight are not kept just because they touch real gray far away.
+    gray = (lab == 2)
+    keep = cv2.morphologyEx(gray.astype(np.uint8), cv2.MORPH_OPEN, disk(1.0 * S)) == 1
+    for _ in range(int(1.5 * S)):
+        keep = (cv2.dilate(keep.astype(np.uint8), np.ones((3, 3), np.uint8)) == 1) & gray
+    blur = gray & ~keep
+    not_gray = d[:, :, [0, 2, 3]].argmin(axis=2)          # white, black, maroon
+    lab[blur] = np.array([1, 3, 4])[not_gray[blur]]
+    # 2. image-compression specks: crumbs and blobs under ~1 pixel across
+    for k in (1, 2, 3, 4):
+        m, keep = opened(k, 0.25 * S)
+        give_away(m & ~keep, k)
+        n, cc, stats, _ = cv2.connectedComponentsWithStats((lab == k).astype(np.uint8), connectivity=8)
+        small = np.nonzero(stats[1:, cv2.CC_STAT_AREA] < (1.2 * S) ** 2)[0] + 1
+        give_away(np.isin(cc, small), k)
+    # 3. smooth the jaggies: soften each color's mask a little and re-vote
+    votes = np.stack([cv2.GaussianBlur((lab == k).astype(np.float32), (0, 0), 0.5 * S)
+                      for k in range(5)])
+    lab = votes.argmax(axis=0)
+    # 4. thicken lines thinner than the nozzle instead of losing them. A thin
+    #    line only grows into wide neighbouring areas, never into another thin
+    #    line, so a white line between two black lines survives.
+    r = LOGO_MIN_LINE / 2.0 / mm
+
+    def pruned_skeleton(m, n):
+        """Skeleton without the short side branches that small bumps on a
+        line's edge produce (they would thicken into beads)."""
+        sk = skeletonize(m)
+        ring = np.ones((3, 3), np.float32)
+        ring[1, 1] = 0
+        def nbrs(s):
+            return cv2.filter2D(s.astype(np.uint8), -1, ring, borderType=cv2.BORDER_CONSTANT)
+        pr = sk.copy()
+        for _ in range(n):
+            pr &= ~(pr & (nbrs(pr) == 1))
+        # grow the main lines' ends back to their full length
+        back = pr & (nbrs(pr) == 1)
+        for _ in range(n):
+            back = (cv2.dilate(back.astype(np.uint8), np.ones((3, 3), np.uint8)) == 1) & sk
+        return pr | back
+
+    thin, spines = {}, {}
+    for k in (1, 3, 4):                     # white highlights, black lines, maroon
+        m, core = opened(k, r)
+        thin[k] = m & ~core
+        near = cv2.dilate(thin[k].astype(np.uint8), disk(2)) == 1
+        # skip the little bumps along the edge of a wide area
+        by_core = cv2.dilate(core.astype(np.uint8), disk(1.5 * r)) == 1
+        spines[k] = pruned_skeleton(m, int(round(r))) & near & ~by_core
+    for k in (1, 3, 4):
+        if not spines[k].any():
+            continue
+        others_thin = np.zeros_like(lab, dtype=bool)
+        for o in thin:
+            if o != k:
+                others_thin |= thin[o]
+        grow = (cv2.dilate(spines[k].astype(np.uint8), disk(r)) == 1) & (lab != 0) & ~others_thin
+        lab[grow] = k
 
     level = {0: -1, 2: 0, 3: 1, 4: 2, 1: 3}   # gray < black < maroon < white
     lev = np.vectorize(level.get)(lab)
 
+    def smooth_ring(xy, sigma_mm=0.13, step=0.02):
+        """Iron out the image's pixel-scale wobble along an outline."""
+        closed = np.vstack([xy, xy[:1]])
+        seg = np.hypot(*np.diff(closed, axis=0).T)
+        s_ = np.concatenate([[0], np.cumsum(seg)])
+        n = int(s_[-1] / step)
+        if n < 12:
+            return xy
+        t = np.linspace(0, s_[-1], n, endpoint=False)
+        pts = np.stack([np.interp(t, s_, closed[:, 0]), np.interp(t, s_, closed[:, 1])], 1)
+        return ndi.gaussian_filter1d(pts, sigma_mm / step, axis=0, mode='wrap')
+
     def trace(mask):
-        f = cv2.GaussianBlur(mask.astype(np.float32), (0, 0), 1.5)
+        f = cv2.GaussianBlur(mask.astype(np.float32), (0, 0), 1.2)
         f = np.pad(f, 1)
         geom = EMPTY
         for c in measure.find_contours(f, 0.5):
             if len(c) < 4:
                 continue
-            xy = np.stack([(c[:, 1] - 1) * mm_per_px, -(c[:, 0] - 1) * mm_per_px], axis=1)
-            p = Polygon(xy).buffer(0)
-            if p.area < 0.01:
+            xy = np.stack([(c[:, 1] - 1) * mm, -(c[:, 0] - 1) * mm], axis=1)
+            p = Polygon(smooth_ring(xy)).buffer(0)
+            if p.area < 0.005:
                 continue
             geom = geom.symmetric_difference(p)
-        return clean(geom.simplify(0.02))
+        return clean(geom.simplify(0.006))
 
     nested = []
     prev = None
@@ -312,18 +395,26 @@ def logo_regions():
     # gray that touches the outside is the logo's edge; gray inside the head is
     # fur shading, which sits level with the white fur
     sil = unary_union(list(regions.values()))
-    edge = sil.exterior.buffer(0.05) if sil.geom_type == 'Polygon' else \
-        unary_union([p.exterior for p in polys(sil)]).buffer(0.05)
-    rim, shade = [], []
+    edge = unary_union([p.exterior for p in polys(sil)]).buffer(0.05)
+    rim, shade, bits = [], [], []
     for p in polys(regions['gray']):
-        (rim if p.intersects(edge) else shade).append(p)
+        if p.intersects(edge):
+            rim.append(p)
+        elif p.area >= 1.0:
+            shade.append(p)
+        else:
+            bits.append(p)       # leftover blur inside a white line
     regions['gray'] = unary_union(rim) if rim else EMPTY
     regions['shade'] = unary_union(shade) if shade else EMPTY
+    regions['white'] = clean(unary_union([regions['white']] + bits))
     # centre it
     allg = unary_union(list(regions.values()))
     minx, miny, maxx, maxy = allg.bounds
-    regions = {c: affinity.translate(g, -(minx + maxx) / 2, -miny) for c, g in regions.items()}
-    return regions
+    logo_regions.transform = (mm, (minx + maxx) / 2, miny)   # for comparing to the image
+    return {c: affinity.translate(g, -(minx + maxx) / 2, -miny) for c, g in regions.items()}
+
+
+logo_regions.min_feature = 0.3      # thickened logo lines are LOGO_MIN_LINE wide
 
 
 def clawed_baseball():
@@ -603,9 +694,12 @@ def write_3mf(path, title, objects):
             'Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>\n'
             '</Relationships>\n')
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
-        z.writestr('[Content_Types].xml', content_types)
-        z.writestr('_rels/.rels', rels)
-        z.writestr('3D/3dmodel.model', out.getvalue())
+        for name, data in (('[Content_Types].xml', content_types), ('_rels/.rels', rels),
+                           ('3D/3dmodel.model', out.getvalue())):
+            # fixed timestamp, so rebuilding an unchanged design gives the same file
+            info = zipfile.ZipInfo(name, date_time=(2025, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(info, data)
 
 
 def mirror_x(tm):
@@ -617,7 +711,7 @@ def mirror_x(tm):
 
 def build_design(fn):
     regions = fn()
-    regions = absorb_thin(regions, MIN_FEATURE / 2.0)
+    regions = absorb_thin(regions, getattr(fn, 'min_feature', MIN_FEATURE) / 2.0)
     regions, hole = add_tab(regions)
     # put the hole at x = 0 and the bottom of the earring at y = 0
     allg = unary_union(list(regions.values()))

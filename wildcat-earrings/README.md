@@ -6,7 +6,7 @@ Five dangle earrings in the school colors: maroon, white, black, and gray.
 
 | # | Design | Size (W × H) | Weight (PLA) | What it is |
 |---|---|---|---|---|
-| 1 | **Roaring Wildcat** | 34 × 40 mm | 1.9 g | The school logo, traced from the image and simplified for printing |
+| 1 | **Roaring Wildcat** | 34 × 40 mm | 1.9 g | The school logo, traced detail for detail from the image |
 | 2 | **Clawed Baseball** | 30 × 33 mm | 1.8 g | A baseball with three wildcat claw slashes cut all the way through |
 | 3 | **Wildcat Paw** | 30 × 30 mm | 1.5 g | A paw print whose main pad is a baseball |
 | 4 | **Crossed Bats** | 27 × 35 mm | 1.3 g | Two maroon bats with a baseball resting between them |
@@ -18,6 +18,14 @@ directly above the earring's balance point, so the earring hangs straight.
 
 Each design has a close-up in [`previews/`](previews/) showing the multi-color
 version, a tilted view of the relief, and a single-color print.
+
+The Roaring Wildcat keeps every detail of the logo: the eye and brow, the
+lower eyelid, the snout and mouth lines, the tongue, the teeth and the gray fur
+shading. Lines too fine to print as drawn are thickened just enough to print
+(to 0.36 mm), and the outlines are smoothed. Here it is next to the logo, at
+the same scale:
+
+![the logo next to the earring](previews/1_roaring_wildcat_vs_logo.png)
 
 ## Which file to print
 
@@ -62,7 +70,13 @@ wildcat's head prints white.
 - Lay them flat, back side down. They load that way. No supports.
 - Layer height: 0.2 mm is fine. 0.1 mm or 0.08 mm makes the small logo
   details sharper.
-- A 0.4 mm nozzle is fine. Every color stripe is at least 0.45 mm wide.
+- A 0.4 mm nozzle is fine. In designs 2–5 every color stripe is at least
+  0.45 mm wide. The Roaring Wildcat's finest lines (eyelid, brow, snout and
+  mouth lines) are 0.36 mm, a bit under the nozzle width. To print them, set
+  the wall generator to **Arachne**: in Bambu Studio and OrcaSlicer it is
+  *Quality → Wall generator*, and in PrusaSlicer it is *Print Settings →
+  Layers and perimeters → Perimeter generator*. Check the logo's lines in the
+  slicer's preview before printing.
 - PLA or PETG. Print both earrings on one plate.
 - If the 1.6 mm hole prints a little tight, clear it with a needle or a
   1.5 mm drill bit turned by hand.
@@ -90,6 +104,8 @@ All sizes are in the **PARAMETERS** block at the top of `make_wildcat_earrings.p
 - `LOGO_HEIGHT`, `BALL_DIAMETER`, `PAW_PAD`, `BAT_LENGTH`, `HEART_WIDTH` set the size of each design.
 - `HOLE_DIAMETER` and `TAB_WALL` set the jump-ring hole.
 - `HEIGHTS` sets each color's height. `MIN_FEATURE` sets the thinnest stripe that is kept.
+- `LOGO_MIN_LINE` sets how thick the logo's finest lines are made. Raise it to
+  0.45 if your slicer drops them, at the cost of slightly bolder lines.
 
 To resize, prefer changing the size in the script over scaling in the slicer.
 If you do scale in the slicer, scale only X and Y, keep Z at 100%, and stay

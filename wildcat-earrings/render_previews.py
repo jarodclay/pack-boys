@@ -46,8 +46,9 @@ def rot(tilt_deg, turn_deg):
     return ry @ rx
 
 
-def render(parts, view, px_per_mm, pad_mm=2.0, ss=3):
+def render(parts, view, px_per_mm, pad_mm=2.0, ss=3, lit=True):
     """parts: [(trimesh, '#rrggbb')]. Orthographic, z-buffered, flat shaded.
+    lit=False paints every face in its plain color (for color comparisons).
     Returns an RGBA image (transparent background)."""
     R = rot(*view)
     allv = np.vstack([(m.vertices @ R.T) for m, _ in parts])
@@ -70,6 +71,8 @@ def render(parts, view, px_per_mm, pad_mm=2.0, ss=3):
         spec = np.clip(n @ half, 0, 1) ** 40
         shade = 0.42 + 0.50 * diff + 0.18 * np.clip(n @ fill, 0, 1)
         fcol = np.clip(base[None, :] * shade[:, None] + 0.22 * spec[:, None], 0, 1)
+        if not lit:
+            fcol = np.repeat(base[None, :], len(n), axis=0)
         for fi, (i0, i1, i2) in enumerate(mesh.faces):
             if n[fi, 2] <= 0:
                 continue                       # facing away
@@ -129,6 +132,36 @@ def shadowed(img, offset=(10, 14), blur=12, strength=70):
     return canvas
 
 
+def logo_comparison(parts, height_px=900):
+    """The source logo next to the traced earring, straight on, at the same
+    scale, in plain colors: previews/1_roaring_wildcat_vs_logo.png"""
+    E.logo_regions()
+    mm_per_src_px = E.logo_regions.transform[0] * 8      # trace works at 8x
+    logo = Image.open(E.LOGO_PATH).convert('RGB')
+    a = np.asarray(logo, dtype=np.int16)
+    ink = (a.min(axis=2) < 235) | (np.ptp(a, axis=2) > 25)
+    ys, xs = np.nonzero(ink)
+    logo = logo.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+    k = height_px / logo.height                          # display px per logo px
+    logo = logo.resize((round(logo.width * k), height_px), Image.LANCZOS)
+    model = render(parts, (0, 0), k / mm_per_src_px, pad_mm=0.5, lit=False)
+    model = model.crop(model.getbbox())
+    gap, top, foot = 120, 40, 90
+    W = 60 + logo.width + gap + model.width + 60
+    H = top + max(logo.height, model.height) + foot
+    sheet = Image.new('RGB', (W, H), (255, 255, 255))
+    base = top + max(logo.height, model.height)          # line up the bottoms
+    sheet.paste(logo, (60, base - logo.height))
+    mx = 60 + logo.width + gap
+    sheet.paste(model, (mx, base - model.height), model)
+    d = ImageDraw.Draw(sheet)
+    for cap, x0, w in (('Your logo', 60, logo.width), ('Earring model', mx, model.width)):
+        tw = d.textlength(cap, font=font(34, bold=True))
+        d.text((x0 + (w - tw) / 2, base + 28), cap, fill=(60, 60, 60), font=font(34, bold=True))
+    sheet.save(os.path.join(OUT, '1_roaring_wildcat_vs_logo.png'), optimize=True)
+    print('rendered 1_roaring_wildcat_vs_logo')
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     scale = 14.0                                  # px per mm
@@ -179,6 +212,7 @@ def main():
     d.rectangle([W - gap - bar, 92, W - gap, 100], fill=(60, 60, 60))
     sheet.convert('RGB').save(os.path.join(OUT, 'all_designs.png'), optimize=True)
     print('rendered all_designs')
+    logo_comparison(fronts[0][2])
 
 
 if __name__ == '__main__':
