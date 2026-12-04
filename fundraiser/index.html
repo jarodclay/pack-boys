@@ -239,6 +239,8 @@ dialog::backdrop{background:rgba(12,9,14,.6)}
 .actions .btn{flex:1 1 120px}
 .actions .btn.primary{flex:2 1 160px}
 .btn.venmo{width:100%;min-height:54px;font-size:18px}
+.pay-alt{text-align:center;margin-top:-4px}
+.pay-alt a{color:var(--accent-ink);font-weight:600}
 .manual{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
 .copyrow{display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:8px;align-items:center}
 .copyrow label{font-size:14px;color:var(--muted);font-weight:600}
@@ -428,6 +430,7 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
       <h2 id="pay-title">Last step: pay on Venmo</h2>
       <p class="payto" id="pay-text"></p>
       <a class="btn primary venmo" id="pay-link" target="_blank" rel="noopener">Pay on Venmo</a>
+      <p class="help pay-alt" id="pay-alt-wrap" hidden><a id="pay-alt" rel="noopener" href="#">Open the Venmo app instead</a></p>
       <p class="help" id="pay-preview-note" hidden>This is a preview, so the Venmo button is off. On the live site it opens Venmo with the amount and note filled in.</p>
       <div class="manual">
         <p class="help">If Venmo doesn't open, send it yourself:</p>
@@ -859,6 +862,19 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
   function venmoUrl(handle, amount, note) {
     return 'https://venmo.com/' + encodeURIComponent(handle) + '?txn=pay&amount=' + amount + '&note=' + encodeURIComponent(note);
   }
+  // Venmo's app link: opens the Venmo app directly, but only works when the app is installed.
+  function venmoAppUrl(handle, amount, note) {
+    return 'venmo://paycharge?txn=pay&recipients=' + encodeURIComponent(handle) + '&amount=' + amount + '&note=' + encodeURIComponent(note);
+  }
+  // On an iPhone or iPad, only Safari hands venmo.com links to the Venmo app. Chrome, Firefox,
+  // Edge, DuckDuckGo and the browsers inside apps (Facebook, Instagram, Gmail, Google) open the
+  // Venmo website instead, so there we lead with the app link.
+  function iosNonSafari() {
+    var ua = navigator.userAgent || '';
+    var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    if (!ios) return false;
+    return /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo|GSA\/|FBAN|FBAV|Instagram|Snapchat|LinkedInApp|Pinterest|Line\//.test(ua) || !/Safari\//.test(ua);
+  }
 
   function showPayStep(p, days, bonus) {
     var bonusTotal = sum(bonus), total = sum(days) + bonusTotal, first = firstName(p);
@@ -870,13 +886,31 @@ body.has-selbar .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}
       + (days.length ? ' Your ' + plural(days.length, 'date is', 'dates are') + ' held for you.' : '');
     var link = $('pay-link');
     link.textContent = 'Pay ' + money(total) + ' on Venmo';
+    var alt = $('pay-alt');
     if (LIVE && p.venmo) {
-      link.setAttribute('href', venmoUrl(p.venmo, total, note));
+      var web = venmoUrl(p.venmo, total, note), app = venmoAppUrl(p.venmo, total, note);
+      if (iosNonSafari()) {
+        link.setAttribute('href', app);
+        link.removeAttribute('target');
+        alt.setAttribute('href', web);
+        alt.setAttribute('target', '_blank');
+        alt.textContent = "Venmo didn't open? Use the Venmo website";
+      } else {
+        link.setAttribute('href', web);
+        link.setAttribute('target', '_blank');
+        alt.setAttribute('href', app);
+        alt.removeAttribute('target');
+        alt.textContent = 'Opened the Venmo website? Open the Venmo app instead';
+      }
       link.removeAttribute('aria-disabled');
+      // A computer has no Venmo app to open, so the backup app link is only for phones and tablets.
+      var mobile = /iPhone|iPad|iPod|Android/.test(navigator.userAgent || '') || navigator.maxTouchPoints > 1;
+      $('pay-alt-wrap').hidden = !mobile;
       $('pay-preview-note').hidden = true;
     } else {
       link.removeAttribute('href');
       link.setAttribute('aria-disabled', 'true');
+      $('pay-alt-wrap').hidden = true;
       $('pay-preview-note').hidden = false;
     }
     $('pay-handle').value = p.venmo ? '@' + p.venmo : "@family's-venmo";
