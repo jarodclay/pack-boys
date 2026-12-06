@@ -20,7 +20,7 @@ Fan-designed and unofficial: not affiliated with, sponsored or endorsed by the L
 
 Inside Claude (the published artifact) the design step uses the viewer's own Claude account. Run elsewhere, it can use an Anthropic API key entered in Settings; the key stays in that browser.
 
-Twelve built-in starter sets show what the engine can do. Your own sets are kept in your browser.
+Thirteen built-in starter sets show what the engine can do, led by the Hexapod Desert Strider: an original six-legged walker of about 1,000 pieces in seven bags, with each leg as its own sub-build. Your own sets are kept in your browser.
 
 ## How it works
 
@@ -41,7 +41,7 @@ photo / text ──► Claude ──► scene spec (JSON) ──► compile ─�
 - `src/booklet/pages.js`: A4 landscape instruction pages.
 - `src/export/exports.js`: CSV, BrickLink XML, LDraw, zip, PDFs.
 - `src/ai/designer.js`: the prompt and scene-spec reference Claude designs against.
-- `src/scenes/library.js`: built-in starter sets.
+- `src/scenes/library.js`, `src/scenes/walker.js`: built-in starter sets.
 
 ## Develop
 

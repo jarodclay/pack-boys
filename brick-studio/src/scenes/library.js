@@ -1,6 +1,7 @@
 // Built-in scene library. Names are descriptive on purpose: these are fan-designed
 // tributes to real places and screen settings, not licensed products.
 import { PARTS } from '../data/parts.js';
+import { hexWalker } from './walker.js';
 
 // ------------------------------------------------------------------ helpers
 // First empty cell above the highest filled cell in a column (absolute y).
@@ -218,6 +219,7 @@ const burrowH = (x, z) => {
 };
 
 export const LIBRARY = [
+  hexWalker(),
   // ================================================================ LANDMARKS
   {
     id: 'iron-lattice-tower',
@@ -542,5 +544,5 @@ export const LIBRARY = [
   },
 ];
 
-export const LIBRARY_VERSION = 'lib-1';
+export const LIBRARY_VERSION = 'lib-2';
 export function libraryScene(id) { return LIBRARY.find(s => s.id === id) || null; }

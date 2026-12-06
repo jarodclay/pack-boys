@@ -420,9 +420,70 @@ ELEMENTS.box = (ctx, e) => {
   const { b, G } = ctx;
   const unit = e.unit || e.mode || 'brick';
   const h = Math.max(1, int(e.h, unit === 'brick' ? 3 : 1));
-  b.group(e.name || 'Block', { kind: 'struct' }, () => {
-    b.box(int(e.x), G + int(e.y), int(e.z), Math.max(1, int(e.w, 2)), h, Math.max(1, int(e.d, 2)), col(e.color, 'lbg'), { mode: unit, hollow: !!e.hollow });
-    if (e.top) b.box(int(e.x), G + int(e.y) + h, int(e.z), Math.max(1, int(e.w, 2)), 1, Math.max(1, int(e.d, 2)), col(e.top, 'lbg'), { mode: 'tile' });
+  const x = int(e.x), y = G + int(e.y), z = int(e.z), w = Math.max(1, int(e.w, 2)), d = Math.max(1, int(e.d, 2));
+  const c = col(e.color, 'lbg');
+  b.group(e.name || 'Block', { kind: 'struct', sub: !!e.sub }, () => {
+    b.box(x, y, z, w, h, d, c, { mode: unit, hollow: !!e.hollow });
+    if (e.bevel) bevelTop(ctx, x, y + h, z, w, d, col(e.bevel === true ? e.color : e.bevel, c), col(e.under, c), e.top ? col(e.top) : null);
+    else if (e.top) b.box(x, y + h, z, w, 1, d, col(e.top, 'lbg'), { mode: 'tile' });
+  });
+};
+
+// Chamfered top: a ceiling plate, a ring of 45 degree slopes and a tiled deck.
+function bevelTop(ctx, x, y, z, w, d, color, under, deck) {
+  const { b } = ctx;
+  b.box(x, y, z, w, 1, d, under, { mode: 'plate' });
+  if (w < 4 || d < 4) { b.box(x, y + 1, z, w, 1, d, deck || color, { mode: 'tile' }); return y + 2; }
+  const X1 = x + w - 1, Z1 = z + d - 1, yc = y + 1;
+  b.part('3045', color, x, yc, z, 2);
+  b.part('3045', color, X1 - 1, yc, z, 3);
+  b.part('3045', color, X1 - 1, yc, Z1 - 1, 0);
+  b.part('3045', color, x, yc, Z1 - 1, 1);
+  if (w > 4) { slopeRun(b, 'slope', color, x + 2, yc, z, w - 4, 'x', 2); slopeRun(b, 'slope', color, x + 2, yc, Z1 - 1, w - 4, 'x', 0); }
+  if (d > 4) { slopeRun(b, 'slope', color, x, yc, z + 2, d - 4, 'z', 1); slopeRun(b, 'slope', color, X1 - 1, yc, z + 2, d - 4, 'z', 3); }
+  if (w > 4 && d > 4) {
+    b.box(x + 2, yc, z + 2, w - 4, 3, d - 4, color, { mode: 'brick' });
+    b.box(x + 2, yc + 3, z + 2, w - 4, 1, d - 4, deck || color, { mode: 'tile' });
+    return yc + 4;
+  }
+  return yc + 3;
+}
+
+// Specific pieces at exact positions (round bricks, domes, cones, slopes, tiles...).
+ELEMENTS.parts = (ctx, e) => {
+  const { b, G } = ctx;
+  b.group(e.name || 'Details', { kind: 'detail', sub: !!e.sub }, () => {
+    for (const it of Array.isArray(e.items) ? e.items : []) {
+      if (!it || !PARTS[it.part]) { if (it && it.part) b.warnings.push('Unknown part ' + it.part); continue; }
+      b.part(String(it.part), col(it.color, 'lbg'), int(it.x), G + int(it.y), int(it.z), int(it.r));
+    }
+  });
+};
+
+// Several elements built as one assembly (one bag group / one sub-build), optionally offset.
+ELEMENTS.group = (ctx, e) => {
+  const { b } = ctx;
+  const ox = int(e.x), oy = int(e.y), oz = int(e.z);
+  const shift = c => {
+    const o = { ...c };
+    if (o.x !== undefined) o.x = num(o.x) + ox;
+    if (o.z !== undefined) o.z = num(o.z) + oz;
+    o.y = num(o.y) + oy;
+    if (Array.isArray(o.items)) o.items = o.items.map(it => ({ ...it, x: num(it.x) + ox, y: num(it.y) + oy, z: num(it.z) + oz }));
+    if (Array.isArray(o.from)) o.from = [num(o.from[0]) + ox, num(o.from[1]) + oz];
+    if (Array.isArray(o.to)) o.to = [num(o.to[0]) + ox, num(o.to[1]) + oz];
+    return o;
+  };
+  b.group(e.name || 'Assembly', { kind: 'struct', sub: !!e.sub }, () => {
+    const orig = b.group;
+    b.group = (n, o, fn) => { (typeof o === 'function' ? o : fn)(); return b.g; };
+    try {
+      for (const c of Array.isArray(e.elements) ? e.elements : []) {
+        const fn = c && ELEMENTS[c.type];
+        if (!fn || c.type === 'group' || c.type === 'custom') continue;
+        fn(ctx, shift(c));
+      }
+    } finally { b.group = orig; }
   });
 };
 
@@ -432,7 +493,7 @@ ELEMENTS.cylinder = (ctx, e) => {
   const cx = num(e.x), cz = num(e.z);
   const y = G + int(e.y), h = Math.max(1, int(e.h, 6));
   const unit = e.unit || 'brick';
-  b.group(e.name || 'Cylinder', { kind: 'struct' }, () => {
+  b.group(e.name || 'Cylinder', { kind: 'struct', sub: !!e.sub }, () => {
     const x0 = Math.floor(cx - r - 1), z0 = Math.floor(cz - r - 1), s = Math.ceil(2 * r + 2);
     const inC = (x, z) => Math.hypot(x + 0.5 - cx, z + 0.5 - cz) <= r;
     b.shape(x0, y, z0, s, s, h, col(e.color, 'lbg'), (x, z) => inC(x, z) && (!e.hollow || !inC(x - 1, z) || !inC(x + 1, z) || !inC(x, z - 1) || !inC(x, z + 1)), unit);

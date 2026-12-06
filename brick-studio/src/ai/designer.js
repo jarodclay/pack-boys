@@ -37,7 +37,7 @@ SCENE SPEC (JSON)
   "description": "2-3 sentences for the instruction booklet",
   "category": "landmark" | "movie" | "tv" | "place" | "custom",
   "size": [W, D],            // base size in studs: 16, 24, 32, 40 or 48
-  "base": { "style": "display" | "baseplate", "color": "brightgreen", "border": "black" },
+  "base": { "style": "display" | "baseplate" | "none", "color": "brightgreen", "border": "black" },
   "elements": [ ... ]        // built in order (ground-type elements always go first)
 }
 
@@ -61,8 +61,19 @@ ELEMENT TYPES
 - tower    {name, x,z, w (diameter/width), shape:"round"|"square"|"octagon", height (bricks), wall, bands:[colors per brick course, repeating],
             windows:{color, every} | false, roof:{type:"cone"|"spire"|"pyramid"|"crenellated"|"dome"|"flat", color, tip} }
 - roof     {x,y,z,w,d, type, color, axis, wall}                                     // a roof on its own (y in plates)
-- box      {name, x,y,z,w,h,d, color, unit:"brick"|"plate"|"tile", hollow:true|false, top:color}
-- cylinder {name, x,z (centre), r, y, h (plates), color, hollow}
+- box      {name, x,y,z,w,h,d, color, unit:"brick"|"plate"|"tile", hollow:true|false, top:color,
+            bevel:true|color (armoured top: ceiling plate, ring of 45-degree slopes, tiled deck; needs w,d >= 4; adds 5 plates),
+            under:color (ceiling plate under a bevel), sub:true (build it as a separate sub-assembly)}
+- cylinder {name, x,z (centre), r, y, h (plates), color, hollow, sub}
+- parts    {name, sub, items:[{part, color, x, y, z, r}]}                            // exact pieces: x,z = north-west corner, y = bottom (plates)
+            // r 0-3 turns the piece 90 degrees each step (odd r swaps width and depth). Slopes descend: r0 south, r1 west, r2 north, r3 east.
+            // Pieces: 3941 round brick 2x2 (joints, drums), 3062b round brick 1x1 (pistons, posts, exhausts), 4032 round plate 2x2,
+            // 4073 round plate 1x1 (rivets, lights), 98138 round tile 1x1, 14769 round tile 2x2, 553 dome 2x2, 3942 cone 2x2, 4589 cone 1x1,
+            // 3039 slope 2x2, 3040 slope 2x1, 3045 convex corner slope 2x2, 54200 small slope 1x1 (claws, teeth), 85984 slope 1x2,
+            // 3660 / 3665 inverted slopes, tiles 3070b 1x1, 3069b 1x2, 63864 1x3, 2431 1x4, 3068b 2x2, 87079 2x4,
+            // plates 3024 1x1, 3023 1x2, 3022 2x2, 3020 2x4, bricks 3005 1x1, 3004 1x2, 3003 2x2, 3001 2x4, 3633 fence 1x4, 33291 flower plate.
+- group    {name, sub:true|false, x,y,z (offset added to every child), elements:[ ...any element except group... ]}
+            // one assembly: one bag section, or with sub:true its own sub-build page (legs, wheels, arms, turrets, engines).
 - blob     {name, x,y,z (centre), rx,ry,rz (studs), color or colors:[...]}          // organic shapes: rocks, bushes, clouds
 - dome     {name, x,z (centre), r, y, color, finial:color|false}
 - pyramid  {name, x,z,w,d, color, stepped:true|false}
@@ -89,11 +100,24 @@ COLORS (use these keys): ${COLOR_LIST}
 
 DESIGN RULES
 - Make it detailed and recognisable: combine many elements (paths, flowers, lamps, trees, fences, rocks, water,
-  voxels for signature props). Use the subject's real colours. Aim for 500-2500 pieces.
+  voxels for signature props). Use the subject's real colours. Aim for 500-2500 pieces; if a piece count is asked for,
+  land within 10% of it (the base itself is roughly 100-150 pieces on 32x32 or larger).
+- Everything must rest on studs below it: nothing floats, and a part never stands on a tile. Raised bodies sit on legs,
+  columns or walls that reach exactly to their underside.
 - Scale: landmarks usually "micro" (floorHeight 1-2, windows micro) so the whole place fits; homes, shops and TV/film
   sets usually "minifig" (floorHeight 6-7) on 32x32 or larger.
 - Give each building, tower and sculpture a clear "name" (it labels the bags).
 - Never use trademarked names, logos or character names in "name"/"subtitle"; describe the place instead.
+- VEHICLES, ROBOTS, CREATURES, SHIPS, STATUES (an object rather than a place): make the object the hero on a small diorama
+  (terrain, rocks, a few props). Build each leg, wheel set or arm as a "group" with sub:true. Bodies: stacked boxes (hollow
+  when large), bevel tops for armour, voxels faces for windows, stripes and markings, parts for round details
+  (pistons = stacked 3062b, joints = 3941, lights = transparent 4073 or 3062b, antennas = 3062b topped with 4589).
+  Use base.style "none" only for a free-standing object with its own feet.
+- ORIGINAL DESIGNS ONLY for copyrighted characters, vehicles, creatures and robots from films, shows and games: never
+  replicate the specific design. Make an original model inspired by the general idea (for example "a six-legged armoured
+  walker"), with your own proportions, colour scheme and details and a generic descriptive name. Film and TV settings
+  get the same treatment: capture the mood and kind of place, not copyrighted characters or logos. Real places and
+  everyday objects can be modelled faithfully.
 `.trim();
 
 function buildPrompt({ prompt, size, category, hasImage, refine }) {
@@ -106,7 +130,7 @@ function buildPrompt({ prompt, size, category, hasImage, refine }) {
     parts.push('CURRENT SPEC (revise it as requested, keep what works):\n' + JSON.stringify(refine));
     parts.push('REQUESTED CHANGES: ' + (prompt || 'Improve the detail.'));
   } else {
-    if (hasImage) parts.push('The attached photo shows the scene to recreate. Identify the place or set, its shapes, proportions and colours, and design a model of it.');
+    if (hasImage) parts.push('The attached photo shows what to build. Identify the place or object, its shapes, proportions and colours, and design a model of it (an original take, per the rules above, if it is a copyrighted design).');
     parts.push('SCENE TO BUILD: ' + (prompt || 'the scene in the photo'));
     parts.push(`Base size: ${size}x${size} studs. Category: ${category || 'pick the best fit'}.`);
   }

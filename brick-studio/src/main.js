@@ -96,7 +96,7 @@ function renderHome() {
   <section class="hero"><div class="wrap hero-in">
     <div>
       <h1>Turn any photo into a brick model with real instructions</h1>
-      <p class="lead">Upload a picture of a place, a film set or a TV scene. ${esc(getBrand().product)} designs the model, sorts every piece into numbered bags and prints a step-by-step booklet, parts list and buying list.</p>
+      <p class="lead">Upload a picture of a place, a vehicle, a film set or a TV scene. ${esc(getBrand().product)} designs the model, sorts every piece into numbered bags and prints a step-by-step booklet, parts list and buying list.</p>
       <div class="row"><a class="btn primary" href="#create">Upload a photo</a><a class="btn dark" href="#create" data-mode="describe">Describe a scene</a></div>
       <div class="facts"><div><b>Bags</b>numbered in build order</div><div><b>Booklet</b>page by page, PDF</div><div><b>Parts</b>BrickLink and LDraw files</div></div>
     </div>
@@ -501,7 +501,7 @@ function drawForm() {
       const name = $('#mname').value.trim() || 'Photo Mosaic';
       const { spec, stored } = saveCreation({ name, subtitle: `A ${N} × ${N} brick mosaic`, description: 'A framed brick art panel built from 1 × 1 tiles on 16 × 16 plates. Build it section by section, row by row.', category: 'mosaic', mosaic: { size: N, grid, style: $('#mstyle').value, backing: 'black' } });
       if (!stored) toast('Saved for this visit only: browser storage is full or off.');
-      location.hash = '#set-' + spec.id;
+      setTab = 'book'; location.hash = '#set-' + spec.id;
     };
   } else {
     f.innerHTML = `<div class="panelcard">
@@ -521,7 +521,7 @@ function finishDesign(spec) {
   if (m.parts.length < 20) throw new Error('The design came out too small to build. Try adding more detail.');
   const { spec: saved, stored } = saveCreation(spec);
   if (!stored) toast('Saved for this visit only: browser storage is full or off.');
-  location.hash = '#set-' + saved.id;
+  setTab = 'book'; location.hash = '#set-' + saved.id;
 }
 
 async function runDesign(args, { refine = null, onDone } = {}) {
