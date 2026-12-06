@@ -1,0 +1,32 @@
+<!DOCTYPE html><html><head>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
+</head><body style="margin:0;background:#888">
+<div id="out" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+<script type="module">
+import { buildModel } from '../src/engine/model.js';
+import { BrickRenderer } from '../src/render/renderer.js';
+import { buildPageList, renderPage } from '../src/booklet/pages.js';
+try {
+await document.fonts.load('900 40px Nunito'); await document.fonts.load('700 40px Nunito');
+const m = buildModel({ name:'Rose Cottage', subtitle:'A two-storey country house with a walled garden', category:'place', size:[32,32], base:{style:'display', color:'brightgreen'}, elements:[
+ {type:'path', points:[[16,31],[16,20]], width:3},
+ {type:'building', name:'Cottage', x:8,z:6,w:16,d:12, floors:2, wall:'white', trim:'tan', windows:{shutters:'darkgreen', boxes:true}, door:{color:'red'}, roof:{type:'gable', color:'darkred', chimney:true}},
+ {type:'tree', x:4,z:24, style:'round'}, {type:'tree', x:27,z:24, style:'pine'},
+ {type:'flowers', x:2,z:20,w:8,d:6}, {type:'lamp', x:12,z:24}, {type:'lamp', x:20,z:24}, {type:'fence', from:[1,28],to:[13,28]},
+]});
+const R = new BrickRenderer(); R.setModel(m); R.chooseViews();
+const pages = buildPageList(m);
+const want = new URLSearchParams(location.search).get('p');
+let sel;
+if (want) sel = want.split(',').map(Number).map(i=>pages[i]);
+else {
+  const sub = pages.find(p=>p.type==='steps' && m.steps[p.steps[0]].kind==='sub');
+  const att = pages.find(p=>p.type==='steps' && m.steps[p.steps[0]].kind==='attach' && m.subs[m.steps[p.steps[0]].sub].compact);
+  const att2 = pages.find(p=>p.type==='steps' && m.steps[p.steps[0]].kind==='attach' && !m.subs[m.steps[p.steps[0]].sub].compact);
+  sel = [pages[0], pages[1], pages[2], pages[5], pages.find(p=>p.type==='steps'&&p.steps.length===2), sub, att2, att, pages.find(p=>p.type==='done'), pages.find(p=>p.type==='inventory')].filter(Boolean);
+}
+const t=performance.now();
+for (const p of sel) { const c = await renderPage(p, {R, model:m}); c.style.width='860px'; document.getElementById('out').appendChild(c); }
+document.title = 'done pages=' + pages.length + ' ms=' + Math.round(performance.now()-t);
+} catch(e) { document.title='ERR '+e.message; console.error(e); }
+</script></body></html>

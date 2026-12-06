@@ -1,0 +1,23 @@
+<!DOCTYPE html><html><head></head><body style="margin:0;background:#ddd">
+<div id="out" style="display:grid;gap:4px"></div><script>document.getElementById("out").style.gridTemplateColumns = location.search.includes("id=") ? "1fr" : "repeat(4,1fr)";</script>
+<script type="module">
+import { LIBRARY } from '../src/scenes/library.js';
+import { buildModel } from '../src/engine/model.js';
+import { BrickRenderer } from '../src/render/renderer.js';
+try {
+const R = new BrickRenderer();
+const only = new URLSearchParams(location.search).get('id');
+for (const s of LIBRARY) {
+  if (only && s.id !== only) continue;
+  const m = buildModel(s); R.setModel(m);
+  const big = only ? 1400 : 480;
+  const c = R.renderFull(big, Math.round(big*0.75), {});
+  const img = new Image(); img.src = c.toDataURL(); img.style.width = '100%'; img.title = s.id;
+  const d = document.createElement('div'); d.style.background = m.theme.color; d.appendChild(img);
+  const t = document.createElement('div'); t.textContent = s.name + ' · ' + m.parts.length; t.style.cssText='color:#fff;font:12px sans-serif;padding:2px 4px';
+  d.appendChild(t);
+  document.getElementById('out').appendChild(d);
+}
+document.title='done';
+} catch(e) { document.title='ERR '+e.message; console.error(e); }
+</script></body></html>
