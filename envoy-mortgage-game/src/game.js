@@ -37,7 +37,7 @@ function defaultPrefs() {
   return {
     title: DEF_TITLE, subtitle: 'Lunch & Learn', teamCount: 3,
     teams: [0, 1, 2, 3].map(i => ({ name: 'Team ' + LETTERS[i], players: '' })),
-    cats: [[], []], finalIdx: -1, timer: 10, roundMin: 8, voice: 'clues', voiceName: '', voiceRate: 1, finalTimer: 30, sound: true, dd: [1, 2],
+    cats: [[], []], finalIdx: -1, timer: 10, roundMin: 8, voice: 'clues', voiceName: '', voiceRate: 1, voiceStyle: 'host', finalTimer: 30, sound: true, dd: [1, 2],
     board: DEF_COLORS.board, accent: DEF_COLORS.accent, tab: 0, prepared: null
   };
 }
@@ -380,7 +380,11 @@ const Voice = (() => {
   const load = () => { if (ok) voices = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang)); return voices; };
   if (ok) { load(); try { speechSynthesis.addEventListener('voiceschanged', load); } catch (e) { speechSynthesis.onvoiceschanged = load; } }
   // natural-sounding voices first (Edge "Natural"/"Online", Google), then US English, then any English
-  const rank = v => (/natural/i.test(v.name) ? 0 : /online/i.test(v.name) ? 1 : /google us english/i.test(v.name) ? 2 : /en[-_]us/i.test(v.lang) ? 3 : 4);
+  const base = v => (/natural/i.test(v.name) ? 0 : /online/i.test(v.name) ? 1 : /google us english/i.test(v.name) ? 2 : /en[-_]us/i.test(v.lang) ? 3 : 4);
+  // "Game-show host" style prefers a male announcer-type voice (generic, not any real person)
+  const MALE = /\b(guy|davis|andrew|brian|christopher|eric|roger|steffan|tony|jason|david|mark|george|daniel|alex|fred|tom|aaron|evan|nathan|ryan|william|thomas|james|male)\b/i;
+  const hostStyle = () => (prefs.voiceStyle || 'host') === 'host';
+  const rank = v => base(v) + (hostStyle() ? (!MALE.test(v.name) ? 10 : /\b(guy|christopher|davis)\b/i.test(v.name) ? -0.5 : 0) : 0);
   const sorted = () => load().slice().sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
   function pick() { const want = prefs.voiceName && load().find(v => v.name === prefs.voiceName); return want || sorted()[0] || null; }
   const clean = t => String(t || '').replace(/_{2,}/g, ' blank ').replace(/\s+/g, ' ').trim();
@@ -392,8 +396,9 @@ const Voice = (() => {
     if (!ok || !clean(text)) return fin();
     try { speechSynthesis.cancel(); } catch (e) { /* ignore */ }
     const u = new SpeechSynthesisUtterance(clean(text)), v = pick();
-    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
-    u.rate = rate; u.onend = fin; u.onerror = fin;
+    try { if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US'; } catch (e) { u.lang = 'en-US'; }
+    // host style: a little lower and a little more measured
+    u.rate = rate * (hostStyle() ? 0.94 : 1); u.pitch = hostStyle() ? 0.88 : 1; u.onend = fin; u.onerror = fin;
     guard = setTimeout(fin, (words / 2.5 / rate) * 1000 + 3000);
     setTimeout(() => { if (my === token) { try { speechSynthesis.speak(u); } catch (e) { fin(); } } }, 80);
   }
@@ -1030,6 +1035,7 @@ function showSettings() {
     <div class="set-lab">Round clock</div><div>${seg('roundMin', +prefs.roundMin || 0, [[0, 'Off'], [5, '5 min'], [6, '6 min'], [8, '8 min'], [10, '10 min'], [12, '12 min'], [15, '15 min']])}<div class="set-note">Counts down each round at the top of the board and on the Host screen. When it runs out, click End Round to move on. P pauses it.</div></div>
     <div class="set-lab">Read aloud</div><div>${seg('voice', prefs.voice || 'clues', [['off', 'Off'], ['clues', 'Clues'], ['all', 'Clues &amp; answers']])}<div class="set-note">Press V during a clue to hear it again.</div></div>
     <div class="set-lab">Voice</div><div class="vrow">${vsel}</div>
+    <div class="set-lab">Style</div><div>${seg('voiceStyle', prefs.voiceStyle || 'host', [['host', 'Game-show host'], ['standard', 'Standard']])}<div class="set-note">Game-show host picks a deeper male voice (when the computer has one) with a calm, measured pace.</div></div>
     <div class="set-lab">Speed</div><div>${seg('voiceRate', +prefs.voiceRate || 1, [[0.85, 'Slower'], [1, 'Normal'], [1.15, 'Faster']])}</div>
   </div><div class="actions" style="justify-content:flex-end;margin-top:26px"><button class="btn primary" data-act="close">Done</button></div>`, false, 'settings');
 }
@@ -1375,6 +1381,7 @@ function act(a, el) {
     case 'timer': prefs.timer = +d.v; savePrefs(); render(); if ($('.modal.settings', overlay)) showSettings(); break;
     case 'roundMin': prefs.roundMin = +d.v; savePrefs(); render(); showSettings(); break;
     case 'voice': prefs.voice = d.v; savePrefs(); if (d.v === 'off') Voice.stop(); render(); showSettings(); break;
+    case 'voiceStyle': prefs.voiceStyle = d.v; savePrefs(); showSettings(); Voice.say('Welcome to the game. Here is your first clue.'); break;
     case 'voiceRate': prefs.voiceRate = +d.v; savePrefs(); showSettings(); Voice.say('Speed set.'); break;
     case 'voiceTest': if (prefs.sound === false) toast('Sound is off. Press M to turn it on.'); else Voice.say('This mortgage document lists the loan terms and closing costs, and must arrive three business days before closing.'); break;
     case 'voiceToggle': prefs.voice = voiceOn() ? 'off' : 'clues'; if (prefs.voice === 'clues' && prefs.sound === false) toggleSound(); savePrefs(); if (prefs.voice === 'off') { Voice.stop(); if (reading) { reading = false; startClueTimer(); } } toast(voiceOn() ? 'Clues will be read aloud' : 'Voice off'); render(); if ($('.menu-grid', overlay)) showMenu(); break;
@@ -1540,5 +1547,5 @@ savePrefs();
 fit();
 render();
 }
-window.EnvoyShowdown = { get state() { return S; }, get prefs() { return prefs; } }; // handy for troubleshooting
+window.EnvoyShowdown = { get state() { return S; }, get prefs() { return prefs; }, get voice() { const v = Voice.pick(); return v ? v.name : ''; } }; // handy for troubleshooting
 })();

@@ -72,6 +72,7 @@ Click **Timers** on the setup screen's bottom bar (or ☰ → Timers & voice set
   - **P** pauses it. The ☰ menu can pause it or add a minute.
   - Refreshing the page doesn't use up time: the clock picks up where it left off when you click Resume.
 - **Read aloud:** Off, Clues, or Clues & answers. Pick the voice and speed there too, with a **Test** button.
+  - **Style: Game-show host** (the default) picks a deeper male voice when the computer has one and reads at a calm, measured pace. **Standard** uses the voice as is.
   - The voice uses the computer's built-in speech, so the voices on offer depend on the computer. Edge's "Natural" voices sound the most human but need internet; the others work offline.
   - When you cast a Chrome tab to the TV, the voice may play from the laptop speakers rather than the TV. Test it in the room. An HDMI cable sends all sound to the TV.
 
