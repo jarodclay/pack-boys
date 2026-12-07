@@ -53,8 +53,8 @@ const cell = s => String(s || '').replace(/\|/g, '\\|');
 let md = '# Envoy Mortgage Showdown: Question Bank\n\n';
 md += 'Every clue in the game, with the correct response. There are two clues per dollar value, and each game picks one of the two at random.\n';
 md += 'To change a clue, edit the matching file in `src/` and run `node build.js`.\n\n';
-md += `**Totals:** Round One ${bank.r1.length} categories x 10 = ${bank.r1.length * 10} clues · Double Round ${bank.r2.length} x 10 = ${bank.r2.length * 10} clues · Final Round ${bank.final.length} clues\n\n`;
-[['r1', 'Round One'], ['r2', 'Double Round']].forEach(([r, label]) => {
+md += `**Totals:** Round One ${bank.r1.length} categories x 10 = ${bank.r1.length * 10} clues · Round Two ${bank.r2.length} x 10 = ${bank.r2.length * 10} clues · Final Round ${bank.final.length} clues\n\n`;
+[['r1', 'Round One'], ['r2', 'Round Two']].forEach(([r, label]) => {
   md += `## ${label}\n\n`;
   bank[r].forEach(([name, qs], i) => {
     md += `### ${i + 1}. ${name}\n\n| Value | Clue | Correct response |\n|---|---|---|\n`;

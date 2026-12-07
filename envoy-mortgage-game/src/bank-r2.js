@@ -1,5 +1,5 @@
 /*
- * DOUBLE ROUND question bank: 30 categories x 10 clues (a step harder than Round One).
+ * ROUND TWO question bank: 30 categories x 10 clues (a step harder than Round One).
  *
  * Each category lists its clues easiest-first, TWO per dollar value:
  *   [$400, $400, $800, $800, $1200, $1200, $1600, $1600, $2000, $2000]

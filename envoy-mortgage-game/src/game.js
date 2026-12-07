@@ -6,7 +6,7 @@
 
 const BANK = window.ENVOY_BANK;
 const VALUES = [[200, 400, 600, 800, 1000], [400, 800, 1200, 1600, 2000]];
-const ROUND_LABEL = ['Round One', 'Double Round', 'Final Round'];
+const ROUND_LABEL = ['Round One', 'Round Two', 'Final Round'];
 const TEAM_COLORS = ['#2ec5ef', '#ff8c42', '#c77dff', '#52e08a'];
 const LETTERS = 'ABCD';
 const DEF_TITLE = 'Envoy Mortgage Showdown';
@@ -37,7 +37,7 @@ function defaultPrefs() {
   return {
     title: DEF_TITLE, subtitle: 'Lunch & Learn', teamCount: 3,
     teams: [0, 1, 2, 3].map(i => ({ name: 'Team ' + LETTERS[i], players: '' })),
-    cats: [[], []], finalIdx: -1, timer: 10, finalTimer: 30, sound: true, dd: [1, 2],
+    cats: [[], []], finalIdx: -1, timer: 10, roundMin: 8, voice: 'clues', voiceName: '', voiceRate: 1, finalTimer: 30, sound: true, dd: [1, 2],
     board: DEF_COLORS.board, accent: DEF_COLORS.accent, tab: 0, prepared: null
   };
 }
@@ -321,6 +321,103 @@ function startTimer(sec, onEnd, tick) {
 function stopTimer() { if (Timer.id) clearInterval(Timer.id); Timer.id = 0; Timer.onEnd = null; if (live.timer) setLive({ timer: null }); }
 
 /* =====================================================================
+   ROUND CLOCK: a countdown for each of the two main rounds, for the host
+   S.clock = { round, left (ms), startedAt (when running, else null), done }
+   ===================================================================== */
+function clockLeft() {
+  const k = S && S.clock; if (!k) return null;
+  return Math.max(0, k.startedAt ? k.left - (Date.now() - k.startedAt) : k.left);
+}
+const clockLive = () => !!(S && S.clock && S.clock.round === S.round && S.round <= 1);
+function startRoundClock() {
+  const min = +prefs.roundMin || 0;
+  if (!S || S.round > 1 || !min || (S.clock && S.clock.round === S.round)) return;
+  S.clock = { round: S.round, left: min * 60000, startedAt: Date.now(), done: false };
+}
+function clockPause() {
+  if (!clockLive() || S.clock.done) return;
+  const k = S.clock;
+  if (k.startedAt) { k.left = clockLeft(); k.startedAt = null; toast('Round clock paused. Press P to start it again.'); }
+  else { k.startedAt = Date.now(); toast('Round clock running'); }
+  render(); if ($('.menu-grid', overlay)) showMenu();
+}
+function clockAdd(ms) {
+  if (!clockLive()) return;
+  const k = S.clock; k.left = clockLeft() + ms; if (k.startedAt || k.done) k.startedAt = Date.now(); k.done = false;
+  toast('Added 1 minute to the round clock'); render(); if ($('.menu-grid', overlay)) showMenu();
+}
+const fmtClock = ms => { const t = Math.ceil(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+function clockHTML() {
+  if (!clockLive()) return '';
+  const k = S.clock, left = clockLeft();
+  return `<div class="rclock ctrl ${k.done ? 'done' : left < 60000 ? 'low' : ''} ${!k.startedAt && !k.done ? 'paused' : ''}" title="Round clock (P pauses it)">${k.done ? "Time's up" : '⏱ ' + fmtClock(left)}</div>`;
+}
+function paintClocks(root) {
+  if (!S || !S.clock) return;
+  const k = S.clock, left = clockLeft();
+  $$('.rclock', root).forEach(el => {
+    el.textContent = k.done ? "Time's up" : '⏱ ' + fmtClock(left);
+    el.classList.toggle('done', !!k.done); el.classList.toggle('low', !k.done && left < 60000); el.classList.toggle('paused', !k.startedAt && !k.done);
+  });
+}
+function clockTick() {
+  if (!clockLive()) return;
+  paintClocks(document);
+  if (!S.clock.done && clockLeft() <= 0) {
+    S.clock.done = true; S.clock.left = 0; S.clock.startedAt = null;
+    Snd.timesUp();
+    toast(`Time's up for ${ROUND_LABEL[S.round]}! Finish this clue, then click End ${ROUND_LABEL[S.round]}.`, 6000);
+    if (!busy) render(); else persist();
+  }
+}
+
+/* =====================================================================
+   VOICE: reads clues aloud with the browser's built-in speech (no files, no setup)
+   ===================================================================== */
+const Voice = (() => {
+  const ok = typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined';
+  let voices = [], token = 0;
+  const load = () => { if (ok) voices = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang)); return voices; };
+  if (ok) { load(); try { speechSynthesis.addEventListener('voiceschanged', load); } catch (e) { speechSynthesis.onvoiceschanged = load; } }
+  // natural-sounding voices first (Edge "Natural"/"Online", Google), then US English, then any English
+  const rank = v => (/natural/i.test(v.name) ? 0 : /online/i.test(v.name) ? 1 : /google us english/i.test(v.name) ? 2 : /en[-_]us/i.test(v.lang) ? 3 : 4);
+  const sorted = () => load().slice().sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  function pick() { const want = prefs.voiceName && load().find(v => v.name === prefs.voiceName); return want || sorted()[0] || null; }
+  const clean = t => String(t || '').replace(/_{2,}/g, ' blank ').replace(/\s+/g, ' ').trim();
+  // speak text; done() runs once when speech ends, fails, or takes too long (never after stop())
+  function say(text, done) {
+    const my = ++token, words = clean(text).split(' ').length, rate = +prefs.voiceRate || 1;
+    let fired = false, guard = 0;
+    const fin = () => { if (fired) return; fired = true; clearTimeout(guard); if (my === token && done) done(); };
+    if (!ok || !clean(text)) return fin();
+    try { speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    const u = new SpeechSynthesisUtterance(clean(text)), v = pick();
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
+    u.rate = rate; u.onend = fin; u.onerror = fin;
+    guard = setTimeout(fin, (words / 2.5 / rate) * 1000 + 3000);
+    setTimeout(() => { if (my === token) { try { speechSynthesis.speak(u); } catch (e) { fin(); } } }, 80);
+  }
+  function stop() { token++; if (ok) { try { speechSynthesis.cancel(); } catch (e) { /* ignore */ } } }
+  return { ok, say, stop, sorted, pick };
+})();
+let reading = false; // true while the voice is reading a clue (the clue timer waits for it)
+const voiceOn = () => Voice.ok && prefs.voice !== 'off' && prefs.sound !== false;
+// read the open clue aloud, then start the clue timer
+function readClue(force) {
+  const c = S && S.cur; if (!c || S.phase !== 'clue') return;
+  if (!(force ? Voice.ok && prefs.sound !== false : voiceOn())) { if (!force) startClueTimer(); else toast(prefs.sound === false ? 'Sound is off. Press M to turn it on.' : 'This browser can’t read aloud'); return; }
+  reading = true;
+  Voice.say(curClue().clue, () => { reading = false; if (S && S.cur === c && S.phase === 'clue' && !c.revealed && c.result == null && !c.timeUp && !Timer.id) startClueTimer(); });
+}
+function beginClue() { readClue(false); }
+function sayAnswer(text) { if (voiceOn() && prefs.voice === 'all') Voice.say(text); }
+function readAgain() {
+  if (!S) return;
+  if (S.phase === 'clue') return readClue(true);
+  if (S.phase === 'finalClue' && Voice.ok && prefs.sound !== false) Voice.say(S.final.clue);
+}
+
+/* =====================================================================
    SETUP: choosing categories & building a board
    ===================================================================== */
 const topicId = (r, i) => 'r' + (r + 1) + '-' + i;
@@ -399,6 +496,7 @@ function resumeGame() {
   S = g; Object.keys(shown).forEach(k => delete shown[k]);
   Snd.unlock();
   if (S.phase === 'finalClue' && S.final.started && !S.final.clockDone) S.final.clockDone = true;
+  if (S.clock && S.clock.resume) { S.clock.startedAt = Date.now(); delete S.clock.resume; }
   render(); toast('Game resumed');
 }
 function newGame() {
@@ -419,7 +517,8 @@ const lowestTeam = () => S.teams.reduce((best, t, i) => (t.score < S.teams[best]
 
 function go(phase, opt) {
   opt = opt || {};
-  closeModal();
+  closeModal(); Voice.stop(); reading = false;
+  if (phase === 'board') startRoundClock();
   if (phase !== 'clue') stopTimer();
   if (S.phase === 'finalClue' && phase !== 'finalClue') Snd.stopThink();
   if (S.phase === 'winner' && phase !== 'winner') FX.stop();
@@ -437,7 +536,7 @@ function pick(c, r) {
   S.cur = { round: S.round, c, r, tried: [], result: null, revealed: false, dd: q.dd, ddTeam: q.dd ? S.control : null, wager: null, wagerDraft: '', ddSeen: false, timeUp: false };
   Snd.select();
   const el = $(`.val-cell[data-c="${c}"][data-r="${r}"]`, screen);
-  zoomFrom(el, () => { if (q.dd) go('dd'); else { go('clue'); startClueTimer(); } });
+  zoomFrom(el, () => { if (q.dd) go('dd'); else { go('clue'); beginClue(); } });
 }
 
 function stageRect(el) {
@@ -468,8 +567,8 @@ function right(t) {
   const d = c.dd ? c.wager : curClue().value;
   S.history.push({ t, d, kind: 'right', key: curKey(), prevControl: S.control });
   S.teams[t].score += d; c.result = t; c.tried.push(t); c.revealed = true; S.control = t;
-  stopTimer(); Snd.correct(); if (c.dd) FX.confetti(160);
-  render();
+  Voice.stop(); reading = false; stopTimer(); Snd.correct(); if (c.dd) FX.confetti(160);
+  render(); sayAnswer(curClue().ans);
 }
 function wrong(t) {
   const c = S && S.cur; if (!c || S.phase !== 'clue' || c.result != null || t == null || t >= S.teams.length || c.tried.includes(t)) return;
@@ -478,12 +577,14 @@ function wrong(t) {
   S.history.push({ t, d, kind: 'wrong', key: curKey() });
   S.teams[t].score += d; c.tried.push(t);
   Snd.wrong();
-  if (c.dd || c.tried.length >= S.teams.length) { c.revealed = true; stopTimer(); }
+  if (reading) { Voice.stop(); reading = false; }
+  if (c.dd || c.tried.length >= S.teams.length) { c.revealed = true; stopTimer(); render(); sayAnswer(curClue().ans); return; }
+  if (!Timer.id && !c.timeUp) startClueTimer(); // a team buzzed in while the clue was being read
   render();
 }
 function reveal() {
   const c = S && S.cur; if (!c || S.phase !== 'clue' || c.revealed) return;
-  c.revealed = true; stopTimer(); Snd.reveal(); render();
+  c.revealed = true; Voice.stop(); reading = false; stopTimer(); Snd.reveal(); render(); sayAnswer(curClue().ans);
 }
 function backToBoard() {
   const c = S && S.cur; if (!c || S.phase !== 'clue') return;
@@ -519,7 +620,7 @@ function ddGo(el) {
   if (isNaN(w)) return toast('Type in the team’s wager first');
   if (w > max) { toast(`${S.teams[c.ddTeam].name} can wager up to ${money(max)}`); c.wagerDraft = String(max); render(); return; }
   if (w < 5) w = 5;
-  c.wager = w; Snd.select(); go('clue'); startClueTimer();
+  c.wager = w; Snd.select(); go('clue'); beginClue();
 }
 
 /* House rule: everyone plays the Final. A team at $0 or less is brought up to $500, or to $100 less
@@ -557,7 +658,7 @@ function cont() {
 }
 function endRoundNow() {
   if (!S || S.round > 1) return;
-  stopTimer(); S.cur = null; go('roundEnd');
+  stopTimer(); if (S.cur) S.boards[S.cur.round].cats[S.cur.c].clues[S.cur.r].used = true; S.cur = null; go('roundEnd');
 }
 function skipToFinal() {
   if (!S) return;
@@ -576,7 +677,7 @@ function finalLock(el) {
     if (w > max) return toast(`${S.teams[i].name} can wager at most ${money(max)}`);
     wagers.push(w);
   }
-  S.final.wagers = wagers; go('finalClue');
+  S.final.wagers = wagers; go('finalClue'); if (voiceOn()) Voice.say(S.final.clue);
 }
 function finalClock() {
   if (!S || S.phase !== 'finalClue' || S.final.started) return;
@@ -634,7 +735,8 @@ function animateScores() {
 
 function logoImg(cls) { return logo ? `<img class="${cls}" src="${logo}" alt="">` : ''; }
 function topbar() {
-  return `<div class="topbar">${logoImg('logo')}<div class="gtitle">${esc(S.title)}</div><div class="round-pill">${ROUND_LABEL[S.round]}</div>${S.subtitle ? `<div class="sub">${esc(S.subtitle)}</div>` : ''}</div>`;
+  const up = clockLive() && S.clock.done ? `<button class="btn primary ctrl end-round-btn" data-act="endRoundGo">End ${ROUND_LABEL[S.round]} ▶</button>` : '';
+  return `<div class="topbar">${logoImg('logo')}<div class="gtitle">${esc(S.title)}</div><div class="round-pill">${ROUND_LABEL[S.round]}</div>${S.subtitle ? `<div class="sub">${esc(S.subtitle)}</div>` : ''}<span class="tb-grow"></span>${clockHTML()}${up}</div>`;
 }
 function teamCards(mode) {
   return `<div class="scorebar n${S.teams.length}">` + S.teams.map((t, i) => {
@@ -684,7 +786,7 @@ function renderClue() {
   const c = S.cur, q = curClue(), cat = S.boards[c.round].cats[c.c];
   const head = c.dd ? `<span class="dd-banner">Daily Double</span> · ${esc(S.teams[c.ddTeam].name)} wagered ${money(c.wager)}` : money(q.value);
   screen.innerHTML = `<div class="clue-screen">
-    <div class="clue-head"><div class="ccat">${esc(cat.name)}</div><div class="cval">${head}</div></div>
+    <div class="clue-head"><div class="ccat">${esc(cat.name)}</div>${clockHTML()}<div class="cval">${head}</div></div>
     <div class="timer ${c.timeUp ? 'done' : ''}"><div class="bar"></div><div class="secs"></div></div>
     <div class="clue-body"><div class="clue-text" style="font-size:${clueFont(q.clue.length)}px">${esc(q.clue)}</div>
       <div class="answer ${c.revealed ? 'show' : ''}"><div class="resp">${esc(q.ans)}</div>${q.note ? `<div class="note">${esc(q.note)}</div>` : ''}</div></div>
@@ -692,7 +794,7 @@ function renderClue() {
       <div class="actions ctrl">${c.revealed ? '' : '<button class="btn" data-act="reveal">Show answer <kbd>Space</kbd></button>'}
         <button class="btn ${c.revealed ? 'primary' : ''}" data-act="next">Back to board <kbd>Enter</kbd></button>
         <button class="btn" data-act="undo">Undo <kbd>Ctrl+Z</kbd></button></div>
-      <div class="hint ctrl">Keys: <b>1–${S.teams.length}</b> = team got it right · <b>Shift+1–${S.teams.length}</b> = wrong (subtracts) · <b>Space</b> = show answer, no points · <b>T</b> = restart timer · <b>H</b> = hide these controls</div></div>
+      <div class="hint ctrl">Keys: <b>1–${S.teams.length}</b> = team got it right · <b>Shift+1–${S.teams.length}</b> = wrong (subtracts) · <b>Space</b> = show answer, no points · <b>T</b> = restart timer · <b>V</b> = read it again · <b>H</b> = hide these controls</div></div>
   </div>`;
   animateScores();
 }
@@ -727,7 +829,7 @@ function renderIntro() {
     <button class="btn primary big ctrl" data-act="continue">Let's play! ▶</button></div>`;
 }
 function renderRoundEnd() {
-  const next = S.round === 0 ? 'the Double Round' : 'the Final Round';
+  const next = S.round === 0 ? 'Round Two' : 'the Final Round';
   screen.innerHTML = `<div class="splash"><div class="rays"></div><div class="kicker">End of ${ROUND_LABEL[S.round]}</div>
     <div class="big-title mid">The scores so far</div>${standingsHTML()}
     <button class="btn primary big ctrl" data-act="continue">On to ${next} ▶</button></div>`;
@@ -735,7 +837,7 @@ function renderRoundEnd() {
 function renderRoundIntro() {
   const t = S.teams[S.control];
   screen.innerHTML = `<div class="splash"><div class="rays"></div><div class="kicker">Get ready for</div>
-    <div class="big-title">Double<br>Round</div>
+    <div class="big-title">Round<br>Two</div>
     <div class="round-note">Every value is <b>doubled</b> · <b>${prefs.dd[1] || 2}</b> Daily Doubles are hidden on the board</div>
     <div class="round-note" style="animation-delay:.55s"><span style="color:${t.color}">${esc(t.name)}</span> has the lowest score, so they pick first</div>
     <button class="btn primary big ctrl" data-act="continue">Reveal the board ▶</button></div>`;
@@ -854,12 +956,12 @@ function renderSetup() {
       <div class="panel teams-panel"><h3>Teams <span class="grow"></span><span class="seg">${[2, 3, 4].map(k => `<button class="${k === n ? 'on' : ''}" data-act="teamCount" data-v="${k}">${k} teams</button>`).join('')}</span></h3>${teamsHTML}</div>
     </div>
     <div class="right-col"><div class="panel">
-      <div class="tabs"><div class="tab ${tab === 0 ? 'on' : ''}" data-act="tab" data-v="0">Round One ${cnt(0)}</div><div class="tab ${tab === 1 ? 'on' : ''}" data-act="tab" data-v="1">Double Round ${cnt(1)}</div>
+      <div class="tabs"><div class="tab ${tab === 0 ? 'on' : ''}" data-act="tab" data-v="0">Round One ${cnt(0)}</div><div class="tab ${tab === 1 ? 'on' : ''}" data-act="tab" data-v="1">Round Two ${cnt(1)}</div>
         <div class="tab ${tab === 2 ? 'on' : ''}" data-act="tab" data-v="2">Final Round <span class="cnt ${prefs.finalIdx >= 0 ? 'ok' : ''}">${prefs.finalIdx >= 0 ? '✓' : '0/1'}</span></div>
         <span class="grow"></span>${usedCount ? `<button class="small-link" data-act="resetUsed">Clear "used" history (${usedCount} categories)</button>` : ''}</div>
       ${boardHTML}</div></div>
     <div class="setup-foot">
-      <div class="opt"><span class="lab">Clue timer</span><span class="seg">${[0, 10, 15, 20, 30].map(v => `<button class="${(prefs.timer | 0) === v ? 'on' : ''}" data-act="timer" data-v="${v}">${v ? v + 's' : 'Off'}</button>`).join('')}</span></div>
+      <div class="opt"><span class="lab">Timers</span><button class="btn small" data-act="settings" title="Clue timer, round clock and the voice">${settingsSummary()}</button></div>
       <div class="opt"><span class="lab">Colors</span><input type="color" data-field="board" value="${esc(prefs.board)}" title="Board color"><input type="color" data-field="accent" value="${esc(prefs.accent)}" title="Accent color"><button class="small-link" data-act="colors" data-v="envoy" title="Envoy navy and white">Envoy</button><button class="small-link" data-act="colors" data-v="gold" title="Classic quiz-show navy and gold">Gold</button></div>
       <div class="opt"><span class="lab">Logo</span><button class="btn small" data-act="logo">${logo ? 'Change' : 'Upload'}</button>${logo ? '<button class="small-link" data-act="logoRemove">remove</button>' : ''}</div>
       <span class="grow"></span>
@@ -902,6 +1004,10 @@ function showMenu() {
     </div>
     <div class="menu-sec">Who picks next?</div>
     <div class="dd-row" style="justify-content:flex-start">${S.teams.map((t, i) => `<button class="tpick ${S.control === i ? 'on' : ''}" style="--tc:${t.color}" data-act="control" data-t="${i}">${esc(t.name)}</button>`).join('')}</div>
+    ${clockLive() ? `<div class="menu-sec">Round clock: ${S.clock.done ? "time's up" : fmtClock(clockLeft()) + ' left'}</div>
+    <div class="menu-grid">${S.clock.done ? '<span></span>' : `<button class="btn" data-act="clockPause">${S.clock.startedAt ? '⏸ Pause the clock (P)' : '▶ Start the clock (P)'}</button>`}<button class="btn" data-act="clockAdd">+ Add 1 minute</button></div>` : ''}
+    <div class="menu-sec">Voice</div>
+    <div class="menu-grid"><button class="btn" data-act="voiceToggle">${voiceOn() ? '🔇 Stop reading clues aloud' : '🗣 Read clues aloud'}</button><button class="btn" data-act="settings">⏱ Timers &amp; voice settings</button></div>
     <div class="menu-sec">Running short on time?</div>
     <div class="menu-grid">
       ${inRound ? `<button class="btn" data-act="endRound">⏭ End ${ROUND_LABEL[S.round]} now</button>` : '<span></span>'}
@@ -909,6 +1015,23 @@ function showMenu() {
       <button class="btn danger" data-act="quit">✖ Quit to setup (game is saved)</button>
       <button class="btn primary" data-act="close">Close</button>
     </div>`);
+}
+function settingsSummary() {
+  return [(prefs.timer | 0) ? (prefs.timer | 0) + 's clues' : 'No clue timer', (+prefs.roundMin) ? prefs.roundMin + ' min rounds' : 'No round clock', voiceOn() ? 'Voice on' : 'Voice off'].join(' · ');
+}
+function showSettings() {
+  const seg = (act, cur, opts) => `<span class="seg">${opts.map(([v, l]) => `<button class="${String(cur) === String(v) ? 'on' : ''}" data-act="${act}" data-v="${v}">${l}</button>`).join('')}</span>`;
+  const voices = Voice.sorted(), auto = Voice.pick();
+  const vsel = Voice.ok
+    ? `<select class="vsel" data-set="voiceName"><option value="">Best available${auto && !prefs.voiceName ? ' (' + esc(auto.name) + ')' : ''}</option>${voices.map(v => `<option value="${esc(v.name)}" ${v.name === prefs.voiceName ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select><button class="btn small" data-act="voiceTest">▶ Test</button>`
+    : '<span class="muted-note">This browser can’t read aloud. Use Chrome or Edge.</span>';
+  modal(`<h2>Timers &amp; voice</h2><div class="set-grid">
+    <div class="set-lab">Clue timer</div><div>${seg('timer', prefs.timer | 0, [[0, 'Off'], [5, '5s'], [10, '10s'], [15, '15s'], [20, '20s'], [30, '30s']])}<div class="set-note">How long teams have to buzz in. With the voice on, it starts when the clue has been read.</div></div>
+    <div class="set-lab">Round clock</div><div>${seg('roundMin', +prefs.roundMin || 0, [[0, 'Off'], [5, '5 min'], [6, '6 min'], [8, '8 min'], [10, '10 min'], [12, '12 min'], [15, '15 min']])}<div class="set-note">Counts down each round at the top of the board and on the Host screen. When it runs out, click End Round to move on. P pauses it.</div></div>
+    <div class="set-lab">Read aloud</div><div>${seg('voice', prefs.voice || 'clues', [['off', 'Off'], ['clues', 'Clues'], ['all', 'Clues &amp; answers']])}<div class="set-note">Press V during a clue to hear it again.</div></div>
+    <div class="set-lab">Voice</div><div class="vrow">${vsel}</div>
+    <div class="set-lab">Speed</div><div>${seg('voiceRate', +prefs.voiceRate || 1, [[0.85, 'Slower'], [1, 'Normal'], [1.15, 'Faster']])}</div>
+  </div><div class="actions" style="justify-content:flex-end;margin-top:26px"><button class="btn primary" data-act="close">Done</button></div>`, false, 'settings');
 }
 function showScores() {
   if (!S) return;
@@ -928,6 +1051,8 @@ function showHelp() {
     <div><kbd>Esc</kbd></div><div>Back to the board / close a window</div>
     <div><kbd>Ctrl</kbd>+<kbd>Z</kbd></div><div>Undo the last score change</div>
     <div><kbd>T</kbd></div><div>Restart the clue timer</div>
+    <div><kbd>V</kbd></div><div>Read the clue aloud again</div>
+    <div><kbd>P</kbd></div><div>Pause or restart the round clock</div>
     <div><kbd>H</kbd></div><div>Hide or show host controls on the TV</div>
     <div><kbd>F</kbd> / <kbd>M</kbd></div><div>Full screen / mute sounds</div>
   </div><p style="font-size:20px;opacity:.8;margin-top:22px">Responses must be phrased as a question ("What is escrow?"). If not, press Shift+number to mark it wrong.<br>Tip: click "Host screen" to open a second window that shows every answer. Drag it to your laptop screen and put this window on the TV.</p>
@@ -963,6 +1088,12 @@ function onHostCommand(e) {
   act(c.act, { dataset: d, remote: d });
 }
 
+function hostClock() {
+  if (!clockLive() || !['board', 'clue', 'dd'].includes(S.phase)) return '';
+  const k = S.clock;
+  return `<div class="hclock ${k.done ? 'up' : ''}"><span>Round clock</span><b class="rclock"></b>
+    ${k.done ? `<button class="p" data-act="endRoundGo">End ${ROUND_LABEL[S.round]} ▶</button>` : `<button data-act="clockPause">${k.startedAt ? 'Pause' : 'Start'}</button><button data-act="endRoundAsk">End round now</button>`}<button data-act="clockAdd">+1 min</button></div>`;
+}
 function consoleScores() {
   return `<div class="scores">${S.teams.map((t, i) => `<div class="sc ${S.control === i ? 'ctl' : ''}" style="border-color:${t.color}"><div class="n" style="color:${t.color}" data-act="control" data-t="${i}">${esc(t.name)}${S.control === i ? ' ← picks' : ''}</div><div class="s ${t.score < 0 ? 'neg' : ''}">${money(t.score)}</div>
     <div class="adj"><button data-act="adj" data-t="${i}" data-d="-100">−100</button><button data-act="adj" data-t="${i}" data-d="100">+100</button></div></div>`).join('')}</div>`;
@@ -1004,7 +1135,7 @@ function consoleBody() {
     return `<div class="q"><div class="cat">FINAL ROUND · ${esc(F.cat)}</div><div class="timer"><div class="bar"></div></div><div class="clue">${esc(F.clue)}</div><div class="ans">${esc(F.ans)}</div>${F.note ? `<div class="note">${esc(F.note)}</div>` : ''}</div><div class="row" style="display:block">${ctl}</div>`;
   }
   if (p === 'winner') return `<h1>Game over!</h1><div class="row"><button data-act="replayFx">Celebrate again</button><button class="p" data-act="newGame">Set up the next game</button></div>`;
-  const label = { intro: 'Title screen', roundEnd: 'End of round', roundIntro: 'Double Round intro', finalIntro: 'Final Round: category ' + S.final.cat }[p] || '';
+  const label = { intro: 'Title screen', roundEnd: 'End of round', roundIntro: 'Round Two intro', finalIntro: 'Final Round: category ' + S.final.cat }[p] || '';
   return `<p>${esc(label)}</p><div class="row"><button class="p" data-act="continue">Continue</button></div>`;
 }
 
@@ -1026,6 +1157,7 @@ button:disabled{opacity:.3;cursor:not-allowed}.row{display:flex;gap:8px;flex-wra
 .timer{height:8px;background:#000;border-radius:4px;overflow:hidden;margin:8px 0;position:relative;display:none}.timer.on,.timer.done{display:block}.timer .bar{position:absolute;inset:0;background:#f5c242;transform-origin:left}.timer.low .bar{background:#e04852}.timer.done .bar{transform:scaleX(0)!important}
 h1{margin:0 0 6px;font-size:24px}
 
+.hclock{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:8px 12px;border-radius:10px;background:#101e42;border:1px solid #2a4580}.hclock .rclock{font-size:28px;font-weight:800;min-width:150px}.hclock .rclock.low{color:#ffb347}.hclock .rclock.paused{opacity:.55}.hclock.up{background:#5a1418;border-color:#e04852}.hclock.up .rclock{color:#fff}
 #hostToast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#f5c242;color:#111;font-weight:700;padding:10px 18px;border-radius:10px;box-shadow:0 6px 24px #0008;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw}#hostToast.show{opacity:1}
 .tu{display:inline-block;margin-left:10px;color:#ff6b74;font-weight:800;text-transform:uppercase}.wait{max-width:640px}.wait li{margin:6px 0}
 `;
@@ -1054,7 +1186,7 @@ function bootHost() {
     if (S.phase !== 'dd') drafts.dd = null;
     if (S.phase !== 'finalWager') drafts.final = {};
     root.innerHTML = `<div class="top"><div><b>${esc(S.title)}</b> · ${ROUND_LABEL[Math.min(S.round, 2)]}${S.subtitle ? ' · ' + esc(S.subtitle) : ''}</div>
-      <div class="muted">Keys: 1–4 right · Shift+1–4 wrong · Space answer · Enter next · Ctrl+Z undo</div></div>${consoleScores()}${consoleBody()}`;
+      <div class="muted">Keys: 1–4 right · Shift+1–4 wrong · Space answer · Enter next · Ctrl+Z undo · P pause clock · V read again</div></div>${hostClock()}${consoleScores()}${consoleBody()}`;
     if (S.phase === 'clue' && S.cur && S.cur.timeUp && S.cur.result == null && !S.cur.revealed) { const cat = $('.q .cat', root); if (cat) cat.insertAdjacentHTML('beforeend', '<span class="tu">Time’s up</span>'); }
     const dd = $('#ddWager', root); if (dd && drafts.dd && drafts.dd.key === curKey()) dd.value = drafts.dd.val;
     $$('.wager', root).forEach(inp => { const v = drafts.final[inp.dataset.t]; if (v != null) inp.value = v; });
@@ -1062,6 +1194,7 @@ function bootHost() {
     tick();
   }
   function tick() {
+    paintClocks(root);
     const T = L.timer, left = T ? T.end - Date.now() : 0;
     $$('.timer', root).forEach(el => {
       el.classList.toggle('on', left > 0);
@@ -1082,6 +1215,7 @@ function bootHost() {
     const el = e.target.closest('[data-act]'); if (!el || el.disabled || !S) return;
     const a = el.dataset.act, data = Object.assign({}, el.dataset); delete data.act;
     if (a === 'ddQuick') { const inp = $('#ddWager', root); if (inp) { inp.value = data.v; drafts.dd = { key: curKey(), val: inp.value }; } return; }
+    if (a === 'endRoundAsk') { if (window.confirm(`End ${ROUND_LABEL[S.round]} now? Clues left on the board will be skipped.`)) send('endRoundGo'); return; }
     if (a === 'ddGo') { const inp = $('#ddWager', root); if (inp) data.wager = inp.value; }
     if (a === 'finalLock') data.wagers = wagersTyped();
     send(a, data);
@@ -1138,7 +1272,7 @@ function showEditor() {
     rows = qs.map((q, j) => row(edKey(r, name, j), `${money(VALUES[r][j >> 1])}<small>Option ${(j % 2) + 1} of 2</small>`, { c: q[0], a: q[1], n: q[2] || '' })).join('');
   }
   const total = Object.keys(edits).length;
-  modal(`<div class="ed-head"><h2>Edit questions</h2><div class="tabs">${['Round One', 'Double Round', 'Final Round'].map((t, i) => `<div class="tab ${i === r ? 'on' : ''}" data-act="edTab" data-v="${i}">${t}</div>`).join('')}</div>
+  modal(`<div class="ed-head"><h2>Edit questions</h2><div class="tabs">${ROUND_LABEL.map((t, i) => `<div class="tab ${i === r ? 'on' : ''}" data-act="edTab" data-v="${i}">${t}</div>`).join('')}</div>
       <span class="grow"></span><button class="btn primary" data-act="edDone">Done</button></div>
     <div class="ed-wrap"><div class="ed-list">${list.map((n, i) => { const c = catEditCount(r, n); return `<div class="ed-catbtn ${i === ed.i ? 'on' : ''}" data-act="edCat" data-i="${i}">${esc(n)}<span class="ed-dot" ${c ? '' : 'hidden'}>${c}</span></div>`; }).join('')}</div>
       <div class="ed-main"><div class="ed-title">${esc(name)}</div>
@@ -1218,7 +1352,7 @@ function printBank() {
 /* =====================================================================
    INPUT HANDLING
    ===================================================================== */
-function toggleSound() { prefs.sound = prefs.sound === false; savePrefs(); Snd.mute(prefs.sound === false); if (prefs.sound) Snd.select(); render(); toast(prefs.sound ? 'Sound on' : 'Sound off'); }
+function toggleSound() { prefs.sound = prefs.sound === false; savePrefs(); Snd.mute(prefs.sound === false); if (prefs.sound === false) { Voice.stop(); if (reading) { reading = false; startClueTimer(); } } if (prefs.sound) Snd.select(); render(); toast(prefs.sound ? 'Sound on' : 'Sound off'); }
 function toggleHide() { if (!S) return; S.hide = !S.hide; closeModal(); render(); toast(S.hide ? 'Host controls hidden. Press H to bring them back.' : 'Host controls showing'); }
 function toggleFS() {
   try {
@@ -1238,7 +1372,17 @@ function act(a, el) {
     case 'redeal': if (ready()) { buildBoard(); toast('Dealt a new set of clues and Daily Double spots'); render(); } break;
     case 'pickFinal': prefs.finalIdx = +d.i; savePrefs(); render(); break;
     case 'randomFinal': randomFinal(); savePrefs(); render(); break;
-    case 'timer': prefs.timer = +d.v; savePrefs(); render(); break;
+    case 'timer': prefs.timer = +d.v; savePrefs(); render(); if ($('.modal.settings', overlay)) showSettings(); break;
+    case 'roundMin': prefs.roundMin = +d.v; savePrefs(); render(); showSettings(); break;
+    case 'voice': prefs.voice = d.v; savePrefs(); if (d.v === 'off') Voice.stop(); render(); showSettings(); break;
+    case 'voiceRate': prefs.voiceRate = +d.v; savePrefs(); showSettings(); Voice.say('Speed set.'); break;
+    case 'voiceTest': if (prefs.sound === false) toast('Sound is off. Press M to turn it on.'); else Voice.say('This mortgage document lists the loan terms and closing costs, and must arrive three business days before closing.'); break;
+    case 'voiceToggle': prefs.voice = voiceOn() ? 'off' : 'clues'; if (prefs.voice === 'clues' && prefs.sound === false) toggleSound(); savePrefs(); if (prefs.voice === 'off') { Voice.stop(); if (reading) { reading = false; startClueTimer(); } } toast(voiceOn() ? 'Clues will be read aloud' : 'Voice off'); render(); if ($('.menu-grid', overlay)) showMenu(); break;
+    case 'settings': showSettings(); break;
+    case 'clockPause': clockPause(); break;
+    case 'clockAdd': clockAdd(60000); break;
+    case 'endRoundGo': endRoundNow(); break;
+    case 'readAgain': readAgain(); break;
     case 'logo': $('#logoFile').click(); break;
     case 'logoRemove': logo = null; store.del('logo'); prefs.logoPlate = null; savePrefs(); render(); break;
     case 'colors': Object.assign(prefs, d.v === 'gold' ? GOLD_COLORS : DEF_COLORS); savePrefs(); render(); break;
@@ -1270,7 +1414,7 @@ function act(a, el) {
     case 'finalClock': finalClock(); break;
     case 'finalReveal': if (S.final.clockDone) go('finalReveal'); break;
     case 'finalJudge': finalJudge(t, d.ok === '1'); break;
-    case 'finalAnswer': S.final.answerShown = true; Snd.reveal(); render(); break;
+    case 'finalAnswer': S.final.answerShown = true; Snd.reveal(); render(); sayAnswer(S.final.ans); break;
     case 'crown': go('winner'); break;
     case 'replayFx': FX.show(14000); Snd.fanfare(); break;
     case 'newGame': newGame(); break;
@@ -1302,6 +1446,7 @@ function onInput(e) {
   const el = e.target;
   if (el.dataset && el.dataset.field) return setupField(el, el.dataset.field);
   if (el.dataset && el.dataset.ed) return editField(el);
+  if (el.dataset && el.dataset.set === 'voiceName') { prefs.voiceName = el.value; savePrefs(); Voice.say('Hello! I will read the clues.'); return; }
   if (!S) return;
   if (el.id === 'ddWager' && S.cur) S.cur.wagerDraft = el.value;
   if (el.classList.contains('wager')) { (S.final.drafts = S.final.drafts || [])[+el.dataset.t] = el.value; }
@@ -1327,6 +1472,8 @@ function onKey(e) {
   if (!S) return;
   if (k === 'h') return toggleHide();
   if (overlay.innerHTML) return;
+  if (k === 'p') return clockPause();
+  if (k === 'v') return readAgain();
   const m = /^(Digit|Numpad)([1-4])$/.exec(e.code || '');
   const qwer = 'qwer'.indexOf(k);
   const ph = S.phase;
@@ -1359,7 +1506,13 @@ document.addEventListener('click', onClick);
 document.addEventListener('input', onInput);
 document.addEventListener('keydown', onKey);
 window.addEventListener('storage', onHostCommand);
-window.addEventListener('pagehide', () => setLive({ active: false, timer: null }));
+window.addEventListener('pagehide', () => {
+  Voice.stop();
+  // a refresh shouldn't eat round time: freeze the clock and let Resume restart it
+  if (S && S.clock && S.clock.startedAt) { S.clock.left = clockLeft(); S.clock.startedAt = null; S.clock.resume = true; persist(); }
+  setLive({ active: false, timer: null });
+});
+setInterval(clockTick, 250);
 $('#logoFile').addEventListener('change', e => {
   const f = e.target.files && e.target.files[0]; if (!f) return;
   const reader = new FileReader();

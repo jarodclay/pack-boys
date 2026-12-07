@@ -4,7 +4,7 @@ A quiz-show game for real estate lunch & learns. Everything lives in one file,
 **`Envoy-Mortgage-Showdown.html`**. It needs no internet and nothing to install.
 
 - Round One: 6 categories × 5 clues ($200–$1,000), 1 Daily Double
-- Double Round: 6 categories × 5 clues ($400–$2,000), 2 Daily Doubles
+- Round Two: 6 categories × 5 clues ($400–$2,000), 2 Daily Doubles
 - Final Round: one clue, with secret wagers
 - The question bank has 30 categories per round with 10 clues each (two per dollar value), plus 10 Final Round clues, for 610 clues in all. Each game deals a different board.
 
@@ -29,7 +29,7 @@ A quiz-show game for real estate lunch & learns. Everything lives in one file,
 ### Scoring
 
 Responses must be phrased as a question ("What is escrow?"). If a team forgets, mark it wrong.
-Each clue has a 10-second timer (change it on the setup screen). When a team slaps the desk, call on them and then:
+When a clue opens, a voice reads it aloud, then the 10-second clue timer starts. When a team slaps the desk, call on them and then:
 
 | Key | What it does |
 |---|---|
@@ -40,6 +40,8 @@ Each clue has a 10-second timer (change it on the setup screen). When a team sla
 | **Esc** | Back to the board. |
 | **Ctrl + Z** | Undo the last score change. |
 | **T** | Restart the clue timer. |
+| **V** | Read the clue aloud again. |
+| **P** | Pause or restart the round clock. |
 | **H** | Hide or show the host buttons on the TV. |
 | **F / M / ?** | Full screen / sound on or off / help. |
 
@@ -59,6 +61,19 @@ fix any score, change who picks next, end a round early, or skip to the Final.
 
 - Each team wagers secretly (type the wagers on the Host screen, or in the masked boxes on the TV). Start the 30-second clock, then judge each team.
 - The winning team gets a congratulations screen with fireworks, the team name, and its players.
+
+### Round clock, clue timer and voice
+
+Click **Timers** on the setup screen's bottom bar (or ☰ → Timers & voice settings during a game) to set:
+
+- **Clue timer** (default 10 seconds): how long teams have to buzz in.
+- **Round clock** (default 8 minutes): counts down each of Round One and Round Two. It shows at the top of the board and the clue screen, and on the Host screen. Press **H** to hide it from the TV along with the other host buttons.
+  - When it runs out, a chime plays and an **End Round** button appears. Finish the clue you're on, then click it to move on, even with clues left on the board.
+  - **P** pauses it. The ☰ menu can pause it or add a minute.
+  - Refreshing the page doesn't use up time: the clock picks up where it left off when you click Resume.
+- **Read aloud:** Off, Clues, or Clues & answers. Pick the voice and speed there too, with a **Test** button.
+  - The voice uses the computer's built-in speech, so the voices on offer depend on the computer. Edge's "Natural" voices sound the most human but need internet; the others work offline.
+  - When you cast a Chrome tab to the TV, the voice may play from the laptop speakers rather than the TV. Test it in the room. An HDMI cable sends all sound to the TV.
 
 ### Four offices, four different games
 
@@ -87,7 +102,7 @@ Pick a round and a category, then type over any clue or response. Changes save a
 **In the source (permanent, for every copy):** the clues live in `src/`:
 
 - `src/bank-r1.js`: Round One categories
-- `src/bank-r2.js`: Double Round categories
+- `src/bank-r2.js`: Round Two categories
 - `src/bank-final.js`: Final Round clues
 
 Each category needs exactly 10 clues, written as `["clue", "correct response", "optional host note"]`,

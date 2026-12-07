@@ -381,3 +381,23 @@ button:disabled { opacity: .3; cursor: not-allowed; }
 .ed-warn { display: none; color: #ffb3b8; font-size: 16px; }
 .ed-row.noq .ed-warn { display: block; }
 .ed-foot { margin-top: 14px; font-size: 18px; opacity: .8; display: flex; gap: 18px; align-items: center; }
+
+/* ---------- round clock ---------- */
+.tb-grow { flex: 1; }
+#stage .rclock { font-family: var(--display); font-weight: 700; font-size: 30px; letter-spacing: 1px; padding: 4px 18px; border-radius: 999px; white-space: nowrap;
+  border: 2px solid rgba(255,255,255,.35); background: rgba(0,0,0,.35); color: #fff; font-variant-numeric: tabular-nums; }
+#stage .rclock.low { border-color: #ffb347; color: #ffd08a; }
+#stage .rclock.paused { opacity: .55; }
+#stage .rclock.done { background: var(--bad); border-color: var(--bad); text-transform: uppercase; animation: clockPulse 1s infinite alternate; }
+@keyframes clockPulse { from { filter: brightness(1); } to { filter: brightness(1.35); } }
+.clue-head .rclock { margin-left: auto; font-size: 28px; }
+.topbar .end-round-btn { font-size: 24px; padding: 6px 20px; box-shadow: none; }
+/* ---------- timers & voice settings ---------- */
+.modal.settings { width: 1180px; }
+.set-grid { display: grid; grid-template-columns: 220px 1fr; gap: 22px 26px; align-items: start; }
+.set-lab { font-family: var(--display); font-size: 28px; text-transform: uppercase; letter-spacing: 1px; padding-top: 4px; }
+.set-note { font-size: 18px; opacity: .7; margin-top: 8px; line-height: 1.35; }
+.set-grid .seg button { font-size: 22px; padding: 8px 18px; }
+.vrow { display: flex; gap: 12px; align-items: center; }
+.vsel { font-family: var(--body); font-size: 20px; padding: 8px 12px; border-radius: 10px; border: 2px solid var(--line); background: var(--field); color: #fff; max-width: 760px; }
+.muted-note { font-size: 20px; opacity: .75; }

@@ -3,7 +3,7 @@
 Every clue in the game, with the correct response. There are two clues per dollar value, and each game picks one of the two at random.
 To change a clue, edit the matching file in `src/` and run `node build.js`.
 
-**Totals:** Round One 30 categories x 10 = 300 clues · Double Round 30 x 10 = 300 clues · Final Round 10 clues
+**Totals:** Round One 30 categories x 10 = 300 clues · Round Two 30 x 10 = 300 clues · Final Round 10 clues
 
 ## Round One
 
@@ -457,7 +457,7 @@ To change a clue, edit the matching file in `src/` and run `node build.js`.
 | $1000 | If the APR goes up beyond tolerance after the Closing Disclosure goes out, it restarts this. | **What is the 3-business-day waiting period?** |
 | $1000 | After closing, the deed goes to this county office to become public record. | **What is the county recorder's (clerk's) office?** |
 
-## Double Round
+## Round Two
 
 ### 1. Loan Estimate & Closing Disclosure
 
