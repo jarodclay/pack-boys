@@ -356,6 +356,41 @@ button:disabled { opacity: .3; cursor: not-allowed; }
 .q-rule { text-align: center; font-family: var(--display); font-size: 30px; letter-spacing: 1.5px; text-transform: uppercase; opacity: .75; margin-bottom: 18px; }
 .boost-note { font-size: 30px; }
 
+/* ---------- question editor ---------- */
+.modal.editor { width: 1780px; max-width: 1780px; height: 1000px; max-height: 1000px; display: flex; flex-direction: column; padding: 26px 34px; overflow: hidden; }
+.ed-head { display: flex; align-items: center; gap: 26px; margin-bottom: 16px; }
+.ed-head h2 { margin: 0; }
+.ed-head .grow { flex: 1; }
+.ed-wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: 380px 1fr; gap: 22px; }
+.ed-list { overflow: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 6px; }
+.ed-catbtn { position: relative; padding: 9px 44px 9px 14px; border-radius: 10px; border: 2px solid var(--line); background: var(--field); cursor: pointer;
+  font-family: var(--display); font-size: 21px; letter-spacing: .5px; text-transform: uppercase; }
+.ed-catbtn:hover { border-color: var(--line-hi); }
+.ed-catbtn.on { background: var(--accent); color: #141414; border-color: var(--accent); }
+.ed-dot { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); min-width: 26px; height: 26px; border-radius: 13px; background: var(--good); color: #04210f;
+  font-family: var(--body); font-size: 15px; font-weight: 800; display: flex; align-items: center; justify-content: center; padding: 0 6px; }
+.ed-dot[hidden] { display: none; }
+.ed-main { overflow: auto; padding-right: 10px; }
+.ed-title { font-family: var(--display); font-size: 38px; text-transform: uppercase; letter-spacing: 1px; }
+.modal .ed-help { font-size: 20px; opacity: .75; margin: 4px 0 14px; }
+.ed-row { display: grid; grid-template-columns: 150px 1fr; gap: 16px; padding: 14px 16px; border-radius: 12px; background: rgba(0,0,0,.25); margin-bottom: 10px; border-left: 6px solid transparent; }
+.ed-row.edited { border-left-color: var(--good); }
+.ed-lab { font-family: var(--display); font-size: 30px; display: flex; flex-direction: column; gap: 4px; }
+.ed-lab small { font-family: var(--body); font-size: 15px; opacity: .6; }
+.ed-reset { display: none; font-size: 15px; text-align: left; margin-top: 6px; }
+.ed-row.edited .ed-reset { display: block; }
+.ed-fields { display: flex; flex-direction: column; gap: 8px; }
+.ed-fields textarea, .ed-fields input { width: 100%; font-family: var(--body); font-size: 21px; color: #fff; background: var(--field); border: 2px solid var(--line);
+  border-radius: 10px; padding: 8px 12px; resize: vertical; outline: none; user-select: text; }
+.ed-fields textarea:focus, .ed-fields input:focus { border-color: var(--accent); }
+.ed-fields .bad { border-color: var(--bad) !important; }
+.ed-line { display: grid; grid-template-columns: 1.25fr 1fr; gap: 8px; }
+.ed-fields .ed-ans { font-weight: 700; }
+.ed-cat-in { font-family: var(--display) !important; text-transform: uppercase; }
+.ed-warn { display: none; color: #ffb3b8; font-size: 16px; }
+.ed-row.noq .ed-warn { display: block; }
+.ed-foot { margin-top: 14px; font-size: 18px; opacity: .8; display: flex; gap: 18px; align-items: center; }
+
 </style>
 </head>
 <body>
@@ -1255,6 +1290,27 @@ if (!(prefs.ver >= 3) && prefs.timer === 15) prefs.timer = 10;                  
 prefs.ver = 3;
 let used = store.get('used', null) || { topics: {}, q: {}, finals: {} };
 let logo = store.get('logo', null);
+/* Question edits made on the setup screen ("Edit questions"). They are saved in this browser and
+   laid over the built-in bank, keyed by category name so they survive a new copy of the file.
+   r1|Category|j and r2|Category|j: {c: clue, a: response, n: host note}; final|Category: {cat, c, a, n} */
+const ORIG = JSON.parse(JSON.stringify({ r1: BANK.r1, r2: BANK.r2, final: BANK.final }));
+let edits = store.get('edits', {}) || {};
+const edKey = (r, name, j) => (r === 2 ? 'final|' + name : 'r' + (r + 1) + '|' + name + '|' + j);
+function origQ(k) {
+  const p = k.split('|');
+  if (p[0] === 'final') { const i = ORIG.final.findIndex(x => x[0] === p[1]); return i < 0 ? null : { i, cat: ORIG.final[i][0], c: ORIG.final[i][1], a: ORIG.final[i][2], n: ORIG.final[i][3] || '' }; }
+  const ti = ORIG[p[0]].findIndex(x => x[0] === p[1]), j = +p[2];
+  if (ti < 0 || !ORIG[p[0]][ti][1][j]) return null;
+  const q = ORIG[p[0]][ti][1][j];
+  return { ti, j, c: q[0], a: q[1], n: q[2] || '' };
+}
+function applyEdit(k) {
+  const o = origQ(k); if (!o) return;
+  const e = edits[k] || {}, pick = (f, req) => (e[f] != null && (!req || e[f].trim()) ? e[f] : o[f]);
+  if (k.startsWith('final|')) BANK.final[o.i] = [pick('cat', true), pick('c', true), pick('a', true), pick('n')];
+  else BANK[k.split('|')[0]][o.ti][1][o.j] = [pick('c', true), pick('a', true), pick('n')];
+}
+Object.keys(edits).forEach(applyEdit);
 let S = null;            // the game in progress (null while on the setup screen)
 let live = { active: false, toast: null, timer: null }; // status shared with the host screen
 let busy = false;        // true during the tile zoom animation
@@ -2018,12 +2074,12 @@ function renderSetup() {
       return `<div class="chip ${at >= 0 ? 'sel' : ''} ${u ? 'used' : ''}" data-act="toggleCat" data-r="${R}" data-i="${i}">${esc(tp[0])}${at >= 0 ? `<span class="num">${at + 1}</span>` : ''}${u ? `<span class="usedtag">Used: ${esc(u)}</span>` : ''}</div>`;
     }).join('')}</div>
     <div class="board-actions"><button class="btn" data-act="randomRound" data-r="${R}">\u{1F3B2} Pick 6 at random</button><button class="btn" data-act="clearRound" data-r="${R}">Clear</button>
-      <button class="btn" data-act="redeal" ${ready() ? '' : 'disabled'}>↻ Re-deal clues &amp; Daily Doubles</button>
+      <button class="btn" data-act="redeal" ${ready() ? '' : 'disabled'}>↻ Re-deal clues &amp; Daily Doubles</button><button class="btn" data-act="editQ" data-r="${R}">✎ Edit questions</button>
       <span class="note">Board columns follow the numbers. Random picks skip categories used in earlier games.</span></div>`;
   } else {
     boardHTML = `<div class="chips">${BANK.final.map((f, i) => { const u = used.finals[i];
       return `<div class="chip final-chip ${prefs.finalIdx === i ? 'sel' : ''} ${u ? 'used' : ''}" data-act="pickFinal" data-i="${i}" title="${esc(f[1] + '  ANSWER: ' + f[2])}"><div>${esc(f[0])}<small>Hover to preview the clue</small></div>${prefs.finalIdx === i ? '<span class="num">✓</span>' : ''}${u ? `<span class="usedtag">Used: ${esc(u)}</span>` : ''}</div>`; }).join('')}</div>
-    <div class="board-actions"><button class="btn" data-act="randomFinal">\u{1F3B2} Pick at random</button><span class="note">Hover over a category to preview its clue and answer (best done before the TV is on).</span></div>`;
+    <div class="board-actions"><button class="btn" data-act="randomFinal">\u{1F3B2} Pick at random</button><button class="btn" data-act="editQ" data-r="2">✎ Edit questions</button><span class="note">Hover over a category to preview its clue and answer (best done before the TV is on).</span></div>`;
   }
   const cnt = r => `<span class="cnt ${prefs.cats[r].length === 6 ? 'ok' : ''}">${prefs.cats[r].length}/6</span>`;
   const sv = saved && saved.phase !== 'winner' ? saved : null;
@@ -2066,8 +2122,8 @@ function setupField(el, f) {
 /* =====================================================================
    MODALS
    ===================================================================== */
-function modal(html, wide) { overlay.innerHTML = `<div class="modal-back" data-act="closeBack"><div class="modal" ${wide ? 'style="min-width:1300px"' : ''}>${html}</div></div>`; }
-function closeModal() { overlay.innerHTML = ''; confirmFn = null; }
+function modal(html, wide, cls) { overlay.innerHTML = `<div class="modal-back" data-act="closeBack"><div class="modal ${cls || ''}" ${wide ? 'style="min-width:1300px"' : ''}>${html}</div></div>`; }
+function closeModal() { const wasEditor = !!$('.modal.editor', overlay); overlay.innerHTML = ''; confirmFn = null; if (wasEditor && !S) render(); }
 function askConfirm(msg, fn, yes) {
   modal(`<h2>Are you sure?</h2><p>${msg}</p><div class="actions" style="justify-content:flex-end"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="yes">${yes || 'Yes'}</button></div>`);
   confirmFn = fn;
@@ -2296,6 +2352,71 @@ function bootHost() {
 }
 
 /* =====================================================================
+   QUESTION EDITOR (setup screen)
+   ===================================================================== */
+const ed = { r: 0, i: 0 };
+const isQuestion = a => /\?\s*$/.test(a || '');
+function catEditCount(r, name) { const pre = r === 2 ? 'final|' + name : 'r' + (r + 1) + '|' + name + '|'; return Object.keys(edits).filter(k => r === 2 ? k === pre : k.startsWith(pre)).length; }
+function showEditor() {
+  const r = ed.r, list = r === 2 ? ORIG.final.map(x => x[0]) : ORIG['r' + (r + 1)].map(x => x[0]);
+  if (ed.i >= list.length) ed.i = 0;
+  const name = list[ed.i];
+  const field = (k, fld, val, cls, ph) => fld === 'c'
+    ? `<textarea class="${cls}" data-ed="c" data-k="${esc(k)}" rows="2" placeholder="${ph}">${esc(val)}</textarea>`
+    : `<input type="text" class="${cls}" data-ed="${fld}" data-k="${esc(k)}" value="${esc(val)}" placeholder="${ph}">`;
+  const row = (k, label, q) => {
+    const edited = !!edits[k];
+    return `<div class="ed-row ${edited ? 'edited' : ''} ${isQuestion(q.a) ? '' : 'noq'}" data-row="${esc(k)}"><div class="ed-lab">${label}<button class="small-link ed-reset" data-act="edReset" data-k="${esc(k)}">Undo my changes</button></div>
+      <div class="ed-fields">${r === 2 ? field(k, 'cat', q.cat, 'ed-cat-in', 'Category') : ''}${field(k, 'c', q.c, 'ed-clue', 'Clue (what the TV shows)')}
+        <div class="ed-line">${field(k, 'a', q.a, 'ed-ans', 'Correct response, as a question: What is escrow?')}${field(k, 'n', q.n, 'ed-note', 'Note for the host (optional)')}</div>
+        <div class="ed-warn">Phrase the response as a question, ending with a question mark.</div></div></div>`;
+  };
+  let rows;
+  if (r === 2) { const fq = BANK.final[ed.i]; rows = row(edKey(2, name), 'Final', { cat: fq[0], c: fq[1], a: fq[2], n: fq[3] || '' }); }
+  else {
+    const qs = bankRound(r)[ed.i][1];
+    rows = qs.map((q, j) => row(edKey(r, name, j), `${money(VALUES[r][j >> 1])}<small>Option ${(j % 2) + 1} of 2</small>`, { c: q[0], a: q[1], n: q[2] || '' })).join('');
+  }
+  const total = Object.keys(edits).length;
+  modal(`<div class="ed-head"><h2>Edit questions</h2><div class="tabs">${['Round One', 'Double Round', 'Final Round'].map((t, i) => `<div class="tab ${i === r ? 'on' : ''}" data-act="edTab" data-v="${i}">${t}</div>`).join('')}</div>
+      <span class="grow"></span><button class="btn primary" data-act="edDone">Done</button></div>
+    <div class="ed-wrap"><div class="ed-list">${list.map((n, i) => { const c = catEditCount(r, n); return `<div class="ed-catbtn ${i === ed.i ? 'on' : ''}" data-act="edCat" data-i="${i}">${esc(n)}<span class="ed-dot" ${c ? '' : 'hidden'}>${c}</span></div>`; }).join('')}</div>
+      <div class="ed-main"><div class="ed-title">${esc(name)}</div>
+        <p class="ed-help">${r === 2 ? 'Change the category, clue or response.' : 'Each dollar value has two clues, and each game picks one of them. Change any clue or response.'} Changes save as you type.</p>${rows}</div></div>
+    <div class="ed-foot">Edits are saved in this browser on this computer${total ? ` (${total} question${total > 1 ? 's' : ''} changed)` : ''}. They show up on boards dealt from now on, the answer key and the printed list.
+      ${total ? '<button class="small-link" data-act="edResetAll">Undo all my edits</button>' : ''}</div>`, false, 'editor');
+}
+// keep the board that is already dealt in step with edited text
+function syncPrepared() {
+  const P = prefs.prepared; if (!P) return;
+  P.rounds.forEach((rd, r) => rd.cats.forEach(cat => cat.clues.forEach(q => {
+    const m = /^r\d-(\d+)-(\d+)$/.exec(q.qid || ''); if (!m) return;
+    const src = bankRound(r)[+m[1]] && bankRound(r)[+m[1]][1][+m[2]]; if (!src) return;
+    q.clue = src[0]; q.ans = src[1]; q.note = src[2] || '';
+  })));
+  const fq = BANK.final[P.final.idx]; if (fq) Object.assign(P.final, { cat: fq[0], clue: fq[1], ans: fq[2], note: fq[3] || '' });
+  savePrefs();
+}
+function editField(el) {
+  const k = el.dataset.k, fld = el.dataset.ed, o = origQ(k); if (!o) return;
+  const e = Object.assign({}, edits[k]); e[fld] = el.value;
+  Object.keys(e).forEach(x => { if (e[x] === o[x]) delete e[x]; });
+  if (Object.keys(e).length) edits[k] = e; else delete edits[k];
+  store.set('edits', edits);
+  applyEdit(k); syncPrepared();
+  el.classList.toggle('bad', fld !== 'n' && !el.value.trim());
+  const row = el.closest('.ed-row');
+  if (row) { row.classList.toggle('edited', !!edits[k]); if (fld === 'a') row.classList.toggle('noq', !isQuestion(el.value)); }
+  const name = k.split('|')[1], btn = $(`.ed-catbtn[data-i="${ed.i}"] .ed-dot`, overlay), c = catEditCount(ed.r, name);
+  if (btn) { btn.textContent = c; btn.hidden = !c; }
+}
+function editReset(k) {
+  delete edits[k]; store.set('edits', edits); applyEdit(k); syncPrepared();
+  const main = $('.ed-main', overlay), top = main ? main.scrollTop : 0;
+  showEditor(); const m2 = $('.ed-main', overlay); if (m2) m2.scrollTop = top;
+}
+
+/* =====================================================================
    PRINTING (answer key & full question bank)
    ===================================================================== */
 const PRINT_CSS = `body{font:13px/1.35 Arial,Helvetica,sans-serif;color:#111;margin:24px}h1{font-size:22px;margin:0}h2{font-size:18px;margin:22px 0 8px;border-bottom:3px solid #111;padding-bottom:3px;page-break-after:avoid}
@@ -2363,6 +2484,12 @@ function act(a, el) {
     case 'colors': Object.assign(prefs, d.v === 'gold' ? GOLD_COLORS : DEF_COLORS); savePrefs(); render(); break;
     case 'printKey': printKey(); break;
     case 'printBank': printBank(); break;
+    case 'editQ': { ed.r = +d.r; const sel = ed.r === 2 ? prefs.finalIdx : prefs.cats[ed.r][0]; ed.i = sel >= 0 && sel != null ? sel : 0; showEditor(); break; }
+    case 'edTab': ed.r = +d.v; ed.i = ed.r === 2 ? Math.max(0, prefs.finalIdx) : (prefs.cats[ed.r][0] || 0); showEditor(); break;
+    case 'edCat': ed.i = +d.i; showEditor(); break;
+    case 'edReset': editReset(d.k); break;
+    case 'edResetAll': askConfirm('Undo every question edit and go back to the original questions?', () => { const ks = Object.keys(edits); edits = {}; store.set('edits', edits); BANK.r1 = JSON.parse(JSON.stringify(ORIG.r1)); BANK.r2 = JSON.parse(JSON.stringify(ORIG.r2)); BANK.final = JSON.parse(JSON.stringify(ORIG.final)); syncPrepared(); render(); toast(ks.length + ' edits undone'); }, 'Undo all'); break;
+    case 'edDone': closeModal(); render(); break;
     case 'console': openConsole(); break;
     case 'start': startGame(); break;
     case 'resume': resumeGame(); break;
@@ -2414,6 +2541,7 @@ function onClick(e) {
 function onInput(e) {
   const el = e.target;
   if (el.dataset && el.dataset.field) return setupField(el, el.dataset.field);
+  if (el.dataset && el.dataset.ed) return editField(el);
   if (!S) return;
   if (el.id === 'ddWager' && S.cur) S.cur.wagerDraft = el.value;
   if (el.classList.contains('wager')) { (S.final.drafts = S.final.drafts || [])[+el.dataset.t] = el.value; }

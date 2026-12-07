@@ -75,7 +75,16 @@ fix any score, change who picks next, end a round early, or skip to the Final.
 
 ## Changing the questions
 
-The clues live in `src/`:
+**From the game (no tools needed):** on the setup screen, click **✎ Edit questions** under the categories.
+Pick a round and a category, then type over any clue or response. Changes save as you type.
+
+- An edited question gets a green bar, and **Undo my changes** puts the original back.
+- A red border means a blank field. The game keeps using the original text until it's filled in.
+- A warning appears if a response isn't phrased as a question.
+- Edits are saved in that browser on that computer, keyed by category name, so they carry over to a newer copy of the file opened in the same browser.
+- They don't travel to another computer, and clearing the browser's data erases them.
+
+**In the source (permanent, for every copy):** the clues live in `src/`:
 
 - `src/bank-r1.js`: Round One categories
 - `src/bank-r2.js`: Double Round categories
