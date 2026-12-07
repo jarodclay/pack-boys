@@ -82,8 +82,11 @@ export function hexWalker() {
       { part: '3062b', color: 'lbg', x: 42, y: 4, z: 18 }, { part: '3062b', color: 'lbg', x: 42, y: 7, z: 18 }, { part: '3062b', color: 'lbg', x: 42, y: 10, z: 18 },
       { part: '4032', color: 'orange', x: 42, y: 13, z: 18 }, { part: '553', color: 'tlightblue', x: 42, y: 14, z: 18 },
       { part: '3062b', color: 'torange', x: 43, y: 4, z: 19 }, { part: '4589', color: 'orange', x: 43, y: 7, z: 19 },
-      { part: '54200', color: 'dbg', x: 41, y: 0, z: 18, r: 1 }, { part: '54200', color: 'dbg', x: 44, y: 0, z: 19, r: 3 },
     ] },
+  ] });
+  // the bracing claws clip onto the base, so they go on after the beacon is in place
+  E.push({ type: 'parts', name: 'Beacon claws', items: [
+    { part: '54200', color: 'dbg', x: 41, y: 0, z: 18, r: 1 }, { part: '54200', color: 'dbg', x: 44, y: 0, z: 19, r: 3 },
   ] });
 
   // ---- six legs (built first: they stand on the base and the hull drops onto them)
@@ -132,7 +135,9 @@ export function hexWalker() {
     { type: 'box', x: 12, z: 13, w: 6, d: 6, y: DECK + 4, h: 6, color: 'sandgreen', bevel: 'olive', under: 'dbg', top: 'dbg' },
     face('Turret visor', 'z', 12, DECK + 7, 13, 6, 1, i => (i >= 2 && i <= 3 ? 'G' : null), 'brick', { G: 'tlightblue' }),
     { type: 'voxels', x: 1, y: DECK + 6, z: 14, unit: 'plate', key: { D: 'dbg', L: 'lbg', O: 'olive' },
-      layers: [0, 1].map(() => [0, 1, 2, 3].map(r => (r === 0 || r === 3 ? 'LLDDDDDDDOOOD' : '.............'))) },
+      // the lower layer is one colour so its seams fall under the middle of the upper layer's
+      // colour bands and the barrel locks together into the turret
+      layers: [0, 1].map(k => [0, 1, 2, 3].map(r => (r === 0 || r === 3 ? (k ? 'LLLDDDDDDOOOD' : 'DDDDDDDDDDDDD') : '.............'))) },
     { type: 'parts', items: [{ part: '4032', color: 'dbg', x: 14, y: DECK + 14, z: 15 }, { part: '553', color: 'tlightblue', x: 14, y: DECK + 15, z: 15 }] },
   ] });
   E.push({ type: 'group', name: 'Command cupola', elements: [

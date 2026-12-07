@@ -18,7 +18,7 @@ const _m3 = new THREE.Matrix3();
 
 export function mergeParts(parts, idxList, opts = {}) {
   const silAz = opts.silAz;
-  const out = { op: { pos: [], nrm: [], col: [] }, tr: { pos: [], nrm: [], col: [] }, ln: { pos: [], col: [] } };
+  const out = { op: { pos: [], nrm: [], col: [] }, tr: { pos: [], nrm: [], col: [] }, ln: { pos: [], col: [] }, marks: opts.marks ? [] : null };
   const ux = silAz == null ? 0 : Math.cos(silAz), uz = silAz == null ? 0 : -Math.sin(silAz);
   for (const i of idxList) {
     const p = parts[i];
@@ -54,6 +54,9 @@ export function mergeParts(parts, idxList, opts = {}) {
         }
       }
     }
+    // where each part ends in the merged buffers (vertices, vertices, line segments), so a
+    // batch can be revealed one part at a time with a draw range
+    if (out.marks) out.marks.push([out.op.pos.length / 3, out.tr.pos.length / 3, out.ln.pos.length / 6]);
   }
   return out;
 }

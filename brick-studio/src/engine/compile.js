@@ -5,6 +5,7 @@
 import { Builder, hashString } from './builder.js';
 import { resolveColor } from '../data/colors.js';
 import { PARTS, footprint } from '../data/parts.js';
+import { repairConnections } from './repair.js';
 
 const num = (v, d = 0) => (typeof v === 'number' && isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && isFinite(+v) ? +v : d));
 const int = (v, d = 0) => Math.round(num(v, d));
@@ -57,7 +58,7 @@ export function compileScene(spec) {
       console.warn(err);
     }
   }
-  const parts = b.pack();
+  const parts = repairConnections(b.pack(), b.groups);
   return { parts, groups: b.groups, warnings: b.warnings, W, D, G };
 }
 
@@ -296,10 +297,10 @@ function roof(ctx, r, x0, y, z0, w, d, wallColor) {
     }
     // rooftop details
     if (r.details !== false && w >= 6 && d >= 6) {
-      b.box(x0 + 2, y + 2, z0 + 2, 2, 3, 2, 'lbg');
-      b.part('3068b', 'dbg', x0 + 2, y + 5, z0 + 2, 0);
-      b.part('3024', 'dbg', x0 + w - 3, y + 2, z0 + d - 3, 0);
-      b.part('4073', 'lbg', x0 + w - 3, y + 3, z0 + d - 3, 0);
+      b.box(x0 + 2, y + 1, z0 + 2, 2, 3, 2, 'lbg');
+      b.part('3068b', 'dbg', x0 + 2, y + 4, z0 + 2, 0);
+      b.part('3024', 'dbg', x0 + w - 3, y + 1, z0 + d - 3, 0);
+      b.part('4073', 'lbg', x0 + w - 3, y + 2, z0 + d - 3, 0);
     }
     return y + (par ? 5 : 2);
   }
@@ -652,15 +653,16 @@ ELEMENTS.tree = (ctx, e) => {
       blobAt(b, rand, x + 0.5, y0 + r * 1.6, z + 0.5, r, r * 2, r, [leaf, leaf, accent], y0);
       return;
     }
-    const tH = style === 'palm' ? 3 + Math.round(size * 1.5) : 1 + Math.round(size * 0.7);
+    const tH = style === 'palm' ? 3 + Math.round(size * 1.5) : style === 'pine' ? Math.max(1, Math.round(size * 0.7)) : 1 + Math.round(size * 0.7);
     for (let i = 0; i < tH; i++) b.part('3062b', trunk, x, y0 + i * 3, z);
     const yt = y0 + tH * 3;
     if (style === 'pine') {
       const tiers = 2 + Math.round(size);
-      let r = 1.2 + size * 0.75, yy = yt - 3;
+      let r = 1.2 + size * 0.75, yy = yt;
       for (let t = 0; t < tiers; t++) {
         for (let k = 0; k < 3; k++) {
-          const rr = r - k * 0.5;
+          const more = t < tiers - 1 && r - 0.7 >= 0.6;
+          const rr = k === 2 && more ? Math.max(1.0, r - 1) : Math.max(0.5, r - k * 0.5);
           for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
             if (Math.hypot(dx, dz) > rr) continue;
             b.set(x + dx, yy + k, z + dz, (k === 0 && rand() < 0.25) ? accent : leaf, 'plate');
@@ -678,8 +680,8 @@ ELEMENTS.tree = (ctx, e) => {
       for (let k = -2; k <= 2; k++) { b.set(x, yt + 1, z + k, leaf, 'plate'); }
       b.part('3040', accent, x, yt + 2, z - 2, 2);
       b.part('3040', accent, x, yt + 2, z + 1, 0);
-      b.part('3040', accent, x - 2, yt + 2, z, 1);
-      b.part('3040', accent, x + 1, yt + 2, z, 3);
+      b.part('3040', accent, x - 2, yt + 1, z, 1);
+      b.part('3040', accent, x + 1, yt + 1, z, 3);
       b.part('4073', 'brown', x - 1, yt - 1, z);
       b.part('4073', 'brown', x + 1, yt - 1, z);
       b.part('4073', leaf, x, yt + 2, z);
@@ -704,8 +706,24 @@ function blobAt(b, rand, cx, cy, cz, rx, ry, rz, colors, minY) {
   // bricks where a whole course is inside the blob, plates elsewhere (keeps part counts sane)
   const inside = (x, y, z) => ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 + ((z + 0.5 - cz) / rz) ** 2 <= 1;
   const yA = Math.max(minY, Math.floor(cy - ry)), yB = Math.ceil(cy + ry);
-  for (let yc = yA; yc <= yB; yc += 3) for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz); z++) for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx); x++) {
-    const ins = [0, 1, 2].map(k => yc + k <= yB && inside(x, yc + k, z));
+  const X0 = Math.floor(cx - rx - 1), X1 = Math.ceil(cx + rx), Z0 = Math.floor(cz - rz - 1), Z1 = Math.ceil(cz + rz);
+  // drop one-stud spurs that would hang in the air: a cell stays if something is under it, or if it
+  // sits between neighbours and one of them is supported (so a longer piece can reach back over it)
+  const keep = new Set();
+  const K = (x, y, z) => x + ',' + y + ',' + z;
+  for (let y = yA; y <= yB; y++) {
+    const layer = [];
+    for (let z = Z0; z <= Z1; z++) for (let x = X0; x <= X1; x++) if (inside(x, y, z)) layer.push([x, z]);
+    const here = new Set(layer.map(([x, z]) => x + ',' + z));
+    const held = (x, z) => y === yA || keep.has(K(x, y - 1, z));
+    for (const [x, z] of layer) {
+      if (held(x, z)) { keep.add(K(x, y, z)); continue; }
+      const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => [x + dx, z + dz]).filter(([a, c]) => here.has(a + ',' + c));
+      if (nb.length >= 2 && nb.some(([a, c]) => held(a, c))) keep.add(K(x, y, z));
+    }
+  }
+  for (let yc = yA; yc <= yB; yc += 3) for (let z = Z0; z <= Z1; z++) for (let x = X0; x <= X1; x++) {
+    const ins = [0, 1, 2].map(k => yc + k <= yB && keep.has(K(x, yc + k, z)));
     if (!ins.some(Boolean)) continue;
     const c = colors[Math.floor(rand() * colors.length)];
     if (ins.every(Boolean)) { for (let k = 0; k < 3; k++) b.set(x, yc + k, z, c, 'brick', yc); }
@@ -850,11 +868,8 @@ ELEMENTS.umbrella = (ctx, e) => {
     b.part('4073', 'dbg', x, y, z);
     for (let i = 0; i < 3; i++) b.part('3062b', 'white', x, y + 1 + i * 3, z);
     const yt = y + 10;
-    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
-      if (Math.abs(dx) + Math.abs(dz) > 3) continue;
-      b.set(x + dx, yt, z + dz, (dx + dz + 10) % 2 ? c1 : c2, 'plate');
-    }
-    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) b.set(x + dx, yt + 1, z + dz, c1, 'plate');
+    for (let dx = -1; dx <= 1; dx++) b.part('3623', c1, x + dx, yt, z - 1, 1);
+    for (let dz = -1; dz <= 1; dz++) b.part('3623', dz ? c2 : c1, x - 1, yt + 1, z + dz, 0);
     b.part('4073', c2, x, yt + 2, z);
   });
 };
@@ -1032,6 +1047,7 @@ ELEMENTS.building = (ctx, e) => {
   const inDoor = (side, i) => door && door.side === side && i >= door.off - 1 && i < door.off + door.dw + 1;
 
   let y = y0;
+  let awningAt = null;
   if (foundation) {
     b.group(`${name}: foundation`, { kind: 'struct' }, () => {
       for (let z = z0; z < z0 + d; z++) for (let x = x0; x < x0 + w; x++) if (perim(x, z)) brickCol(b, x, z, y, 3, foundation, y);
@@ -1069,20 +1085,10 @@ ELEMENTS.building = (ctx, e) => {
           const dh = Math.min(fb * 3 - (micro ? 0 : 3), 6);
           for (let i = 0; i < door.dw; i++) { const [cx, cz] = cells[door.off + i]; for (let yy = 0; yy < dh; yy++) b.set(cx, yf + yy, cz, door.color, 'brick', courseLs(yf + yy, yf)); }
         }
-        if (e.awning) {
-          const a1 = col(e.awning.color, 'red'), a2 = col(e.awning.color2, 'white');
-          const ya = yf + 18 + (fb >= 7 ? 0 : -1);
-          if (ya < yf + fb * 3) cells.forEach(([x, z, ox, oz], i) => {
-            if (i === 0 || i === cells.length - 1) return;
-            const c = i % 2 ? a1 : a2;
-            b.set(x, ya, z, c, 'plate'); b.set(x + ox, ya, z + oz, c, 'plate'); b.set(x + 2 * ox, ya, z + 2 * oz, c, 'plate');
-            b.set(x + 2 * ox, ya - 1, z + 2 * oz, c, 'plate');
-          });
-        }
         if (e.sign) {
           const sc = col(e.sign.color || e.sign, 'darkgreen');
-          const ys = yf + fb * 3 - 2;
-          cells.forEach(([x, z, ox, oz], i) => { if (i >= door.off - 1 && i < door.off + door.dw + 1) { b.set(x + ox, ys - 1, z + oz, 'black', 'plate'); b.set(x + ox, ys, z + oz, sc, 'tile'); b.set(x, ys - 1, z, sc, 'plate'); } });
+          const ys = Math.max(yf + fb * 3 - 2, e.awning ? yf + 18 + 2 : 0);
+          cells.forEach(([x, z, ox, oz], i) => { if (i >= door.off - 1 && i < door.off + door.dw + 1) { b.set(x + ox, ys - 1, z + oz, 'black', 'plate'); b.set(x + ox, ys, z + oz, sc, 'tile'); b.set(x, ys - 1, z, 'black', 'plate'); } });
         }
       }
       // windows
@@ -1144,12 +1150,13 @@ ELEMENTS.building = (ctx, e) => {
           }
         }
       }
+      if (f === 0 && door && e.awning) awningAt = { cells: sideCells(door.side), ya: yf + (door.dw === 4 ? 18 : Math.min(18, fb * 3)) };
       // floor / belt course
       if (!last) {
         const yb = yf + fb * 3;
         for (let z = z0; z < z0 + d; z++) for (let x = x0; x < x0 + w; x++) {
-          if (perim(x, z)) b.set(x, yb, z, col(e.belt, trim || fwall), 'plate');
-          else if (interior) b.set(x, yb, z, col(e.floor, 'tan'), 'plate');
+          // one colour across walls and floor, so each floor plate reaches onto the walls and clips on
+          if (perim(x, z) || interior) b.set(x, yb, z, col(e.belt, trim || fwall), 'plate');
         }
       }
     });
@@ -1159,6 +1166,19 @@ ELEMENTS.building = (ctx, e) => {
   if (rs && rs.type !== 'none') {
     b.group(`${name}: roof`, { kind: 'roof' }, () => {
       roof(ctx, rs, x0, y, z0, w, d, wall);
+    });
+  }
+  // the awning goes on last, one plate above the door, so nothing built later can cut its stripes off the wall
+  if (awningAt) {
+    const a1 = col(e.awning.color, 'red'), a2 = col(e.awning.color2, 'white');
+    const { cells, ya } = awningAt;
+    b.group(`${name}: awning`, { kind: 'detail' }, () => {
+      cells.forEach(([x, z, ox, oz], i) => {
+        if (i === 0 || i === cells.length - 1) return;
+        const c = i % 2 ? a1 : a2;
+        b.set(x, ya, z, c, 'plate'); b.set(x + ox, ya, z + oz, c, 'plate'); b.set(x + 2 * ox, ya, z + 2 * oz, c, 'plate');
+        b.set(x + 2 * ox, ya - 1, z + 2 * oz, c, 'plate');
+      });
     });
   }
 };

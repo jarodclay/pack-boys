@@ -2,6 +2,7 @@
 // Coordinates: x, z in studs; y in plates (a brick is 3 plates tall).
 import { COLOR_INDEX, COLOR_KEYS, resolveColor } from '../data/colors.js';
 import { PARTS, BRICK_SIZES, PLATE_SIZES, TILE_SIZES, footprint } from '../data/parts.js';
+import { local, toWorld } from '../data/studs.js';
 
 export const M_NONE = 0, M_BRICK = 1, M_PLATE = 2, M_TILE = 3, M_RES = 4;
 const MODE_OF = { brick: M_BRICK, plate: M_PLATE, tile: M_TILE };
@@ -146,10 +147,37 @@ export class Builder {
     const { W, D, H } = this;
     const parts = [];
     const owner = new Int32Array(W * D * H).fill(-1);
+    // sOwner[y][z][x] = the part whose stud sticks up at height y there (so a piece laid at y can clip on).
+    // A union-find over parts tracks which ones are clipped, through each other, to something on the table.
+    const sOwner = new Int32Array(W * D * (H + 20)).fill(-1);
+    const uf = [], gnd = [];
+    const find = a => { while (uf[a] !== a) { uf[a] = uf[uf[a]]; a = uf[a]; } return a; };
+    const join = (a, b) => { a = find(a); b = find(b); if (a !== b) { uf[a] = b; gnd[b] = gnd[b] || gnd[a]; } };
+    const cellsOf = (p, pts) => {
+      const out = [];
+      for (const [x2, z2] of toWorld(p, pts)) {
+        if (!(x2 & 1) || !(z2 & 1)) continue;
+        const x = (x2 - 1) >> 1, z = (z2 - 1) >> 1;
+        if (x >= 0 && z >= 0 && x < W && z < D) out.push(z * W + x);
+      }
+      return out;
+    };
+    const addStuds = (p, pi) => {
+      const top = p.y + PARTS[p.p].h;
+      for (const c of cellsOf(p, local(p.p).studs)) sOwner[top * W * D + c] = pi;
+    };
+    const attach = (p, pi) => {
+      uf[pi] = pi; gnd[pi] = p.y === 0;
+      for (const c of cellsOf(p, local(p.p).sockets)) { const o = sOwner[p.y * W * D + c]; if (o >= 0 && o !== pi && uf[o] !== undefined) join(pi, o); }
+    };
+    const directAt = new Map();
     // direct parts first
     for (const dp of this.direct) {
       const pi = parts.length;
       parts.push({ ...dp });
+      addStuds(dp, pi);
+      if (!directAt.has(dp.y)) directAt.set(dp.y, []);
+      directAt.get(dp.y).push(pi);
       const def = PARTS[dp.p];
       const [fw, fd] = footprint(def, dp.r);
       for (let dy = 0; dy < def.h; dy++) for (let dz = 0; dz < fd; dz++) for (let dx = 0; dx < fw; dx++) {
@@ -177,6 +205,7 @@ export class Builder {
     const mask = new Uint8Array(W * D);
 
     for (let y = 0; y <= maxY; y++) {
+      for (const pi of directAt.get(y) || []) attach(parts[pi], pi);
       const regions = new Map();
       for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
         const i = this.idx(x, y, z);
@@ -202,9 +231,17 @@ export class Builder {
         for (const c of cells) mask[c] = 1;
         const order = cells.slice();
         if (parity) order.sort((a, b) => (a % W) - (b % W) || a - b);
+        // overhanging cells first, so they get a piece that reaches back over studs
+        const layer = y * W * D;
+        const sup = c => { const o = sOwner[layer + c]; return o >= 0 && uf[o] !== undefined && gnd[find(o)] ? 1 : 0; };
+        if (y > 0) order.sort((a, b) => sup(a) - sup(b));
+        const covers = (x0, z0, w, d) => {
+          for (let dz = 0; dz < d; dz++) for (let dx = 0; dx < w; dx++) if (sup((z0 + dz) * W + x0 + dx)) return true;
+          return false;
+        };
         for (const c of order) {
           if (mask[c] !== 1) continue;
-          const x0 = c % W, z0 = (c - x0) / W;
+          let x0 = c % W, z0 = (c - x0) / W;
           let best = null, bestScore = -1e9;
           for (const [sw, sd, id] of sizes) {
             for (let rot = 0; rot < 2; rot++) {
@@ -222,9 +259,36 @@ export class Builder {
             }
           }
           if (!best) continue;
+          if (y > 0 && !sup(c) && !covers(x0, z0, best[0], best[1])) {
+            // nothing under this cell: try pieces that also cover a cell with a stud under it
+            const cx = x0, cz = z0;
+            let alt = null, altScore = -1e9;
+            for (const [sw, sd, id] of sizes) {
+              if (sw * sd > 16) continue;
+              for (let rot = 0; rot < 2; rot++) {
+                if (rot === 1 && sw === sd) continue;
+                const w = rot ? sd : sw, d = rot ? sw : sd;
+                for (let oz = 0; oz < d; oz++) for (let ox = 0; ox < w; ox++) {
+                  const ax = cx - ox, az = cz - oz;
+                  if (ax < 0 || az < 0 || ax + w > W || az + d > D) continue;
+                  let fits = true;
+                  for (let dz = 0; fits && dz < d; dz++) {
+                    const row = (az + dz) * W + ax;
+                    for (let dx = 0; dx < w; dx++) if (mask[row + dx] !== 1) { fits = false; break; }
+                  }
+                  if (!fits || !covers(ax, az, w, d)) continue;
+                  const sc = this._score(ax, y, az, w, d, k, parity, owner, fp, mask);
+                  if (sc > altScore) { altScore = sc; alt = [w, d, id, rot, ax, az]; }
+                }
+              }
+            }
+            if (alt) { best = alt.slice(0, 4); x0 = alt[4]; z0 = alt[5]; }
+          }
           const [w, d, id, rot] = best;
           const pi = parts.length;
-          parts.push({ p: id, c: COLOR_KEYS[ci], x: x0, y, z: z0, r: rot, g });
+          parts.push({ p: id, c: COLOR_KEYS[ci], x: x0, y, z: z0, r: rot, g, packed: true });
+          addStuds(parts[pi], pi);
+          attach(parts[pi], pi);
           fp.push([x0, z0, w, d]);
           for (let dz = 0; dz < d; dz++) for (let dx = 0; dx < w; dx++) {
             mask[(z0 + dz) * W + x0 + dx] = 2;

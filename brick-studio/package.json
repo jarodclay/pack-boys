@@ -5,6 +5,8 @@
   "main": "index.js",
   "scripts": {
     "dev": "vite",
+    "verify": "node scripts/verify.mjs",
+    "prebuild": "node scripts/verify.mjs",
     "build": "vite build",
     "preview": "vite preview"
   },
@@ -13,6 +15,7 @@
   "license": "ISC",
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
+    "@dimforge/rapier3d-compat": "^0.21.0",
     "jspdf": "^2.5.2",
     "three": "^0.170.0"
   },

@@ -32,7 +32,7 @@ const COLOR_LIST = Object.entries(COLORS).map(([k, c]) => `${k} (${c.name})`).jo
 export const DSL_GUIDE = `
 SCENE SPEC (JSON)
 {
-  "name": "Short evocative set name (do not use trademarked names)",
+  "name": "Short set name: what it is (the real name of a place, vehicle or character is fine)",
   "subtitle": "One line describing the scene",
   "description": "2-3 sentences for the instruction booklet",
   "category": "landmark" | "movie" | "tv" | "place" | "custom",
@@ -107,17 +107,14 @@ DESIGN RULES
 - Scale: landmarks usually "micro" (floorHeight 1-2, windows micro) so the whole place fits; homes, shops and TV/film
   sets usually "minifig" (floorHeight 6-7) on 32x32 or larger.
 - Give each building, tower and sculpture a clear "name" (it labels the bags).
-- Never use trademarked names, logos or character names in "name"/"subtitle"; describe the place instead.
 - VEHICLES, ROBOTS, CREATURES, SHIPS, STATUES (an object rather than a place): make the object the hero on a small diorama
   (terrain, rocks, a few props). Build each leg, wheel set or arm as a "group" with sub:true. Bodies: stacked boxes (hollow
   when large), bevel tops for armour, voxels faces for windows, stripes and markings, parts for round details
   (pistons = stacked 3062b, joints = 3941, lights = transparent 4073 or 3062b, antennas = 3062b topped with 4589).
   Use base.style "none" only for a free-standing object with its own feet.
-- ORIGINAL DESIGNS ONLY for copyrighted characters, vehicles, creatures and robots from films, shows and games: never
-  replicate the specific design. Make an original model inspired by the general idea (for example "a six-legged armoured
-  walker"), with your own proportions, colour scheme and details and a generic descriptive name. Film and TV settings
-  get the same treatment: capture the mood and kind of place, not copyrighted characters or logos. Real places and
-  everyday objects can be modelled faithfully.
+- Build what is asked for, as faithfully as bricks allow: real places, everyday objects, and vehicles, characters,
+  creatures and settings from films, shows, games and books alike. Match the subject's shapes, proportions, colours and
+  markings, and name the set after it.
 `.trim();
 
 function buildPrompt({ prompt, size, category, hasImage, refine }) {
@@ -130,7 +127,7 @@ function buildPrompt({ prompt, size, category, hasImage, refine }) {
     parts.push('CURRENT SPEC (revise it as requested, keep what works):\n' + JSON.stringify(refine));
     parts.push('REQUESTED CHANGES: ' + (prompt || 'Improve the detail.'));
   } else {
-    if (hasImage) parts.push('The attached photo shows what to build. Identify the place or object, its shapes, proportions and colours, and design a model of it (an original take, per the rules above, if it is a copyrighted design).');
+    if (hasImage) parts.push('The attached photo shows what to build. Identify the place or object, its shapes, proportions and colours, and design a model of it that matches it as closely as bricks allow.');
     parts.push('SCENE TO BUILD: ' + (prompt || 'the scene in the photo'));
     parts.push(`Base size: ${size}x${size} studs. Category: ${category || 'pick the best fit'}.`);
   }

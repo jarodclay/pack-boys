@@ -10,6 +10,9 @@ import { requestThumb, clearThumbs, Booklet } from './app/services.js';
 import { saveFile, copyText } from './util/download.js';
 import { partsCSV, bagsCSV, bricklinkXML, builderFilesZip, pagesToPDF, bagLabelsPDF, slug } from './export/exports.js';
 import { designScene, aiAvailable, getApiKey, setApiKey, sanitizeSpec } from './ai/designer.js';
+import { tally } from './engine/steps.js';
+import { buildModel } from './engine/model.js';
+import { runBuildCheck } from './check/index.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -128,6 +131,7 @@ function renderHome() {
 
 // ---------------------------------------------------------------- set view
 let setTab = 'book';
+let nextTab = null;   // the tab a freshly made set opens on (the build check if it found problems)
 function bagSVG(n, color) {
   return `<svg viewBox="0 0 76 92" aria-hidden="true"><path d="M6 10 Q38 2 70 10 L68 86 Q38 92 8 86 Z" fill="#fff" stroke="#9aa3ad" stroke-width="2.5"/>
   <path d="M6 10 Q38 2 70 10 L70 18 Q38 11 6 18 Z" fill="#e5e8ec" stroke="#9aa3ad" stroke-width="2"/>
@@ -162,20 +166,22 @@ function renderSet(id) {
     </div>
   </div></section>
   <nav class="tabs"><div class="wrap tabs-in" role="tablist">
-    ${[['book', 'Instructions'], ['3d', '3D model'], ['parts', 'Parts list'], ['bags', 'Bags'], ['files', 'Files']].map(([k, l]) => `<button class="tab" role="tab" data-tab="${k}">${l}</button>`).join('')}
+    ${[['book', 'Instructions'], ['3d', '3D build'], ['check', 'Build check'], ['parts', 'Parts list'], ['bags', 'Bags'], ['files', 'Files']].map(([k, l]) => `<button class="tab" role="tab" data-tab="${k}">${l}</button>`).join('')}
   </div></nav>
   <div class="wrap panel" id="panel"></div>`;
   requestThumb(spec, url => { const el = $('#set-art'); if (url && el) el.innerHTML = `<img alt="Box art for ${esc(model.name)}" src="${url}">`; }, 20);
 
   const panel = $('#panel');
   let keyHandler = null;
-  const show = tab => {
+  const show = (tab, opt = {}) => {
     setTab = tab;
     $$('.tab').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); });
     if (viewer) { viewer.dispose(); viewer = null; }
     if (keyHandler) { document.removeEventListener('keydown', keyHandler); keyHandler = null; }
-    if (tab === 'book') keyHandler = bookTab(panel, model, book);
-    else if (tab === '3d') viewer = viewerTab(panel, model);
+    const nav = { show, mine, spec };
+    if (tab === 'book') keyHandler = bookTab(panel, model, book, opt.page || 0);
+    else if (tab === '3d') { viewer = viewerTab(panel, model, book, nav, opt); keyHandler = viewer.key; }
+    else if (tab === 'check') checkTab(panel, model, book, nav);
     else if (tab === 'parts') partsTab(panel, model, book);
     else if (tab === 'bags') bagsTab(panel, model, book);
     else filesTab(panel, model, book);
@@ -190,7 +196,7 @@ function renderSet(id) {
     });
     $('#refine').addEventListener('click', () => refineDialog(spec));
   }
-  show(setTab === 'book' || setTab === '3d' || setTab === 'parts' || setTab === 'bags' || setTab === 'files' ? setTab : 'book');
+  show(['book', '3d', 'check', 'parts', 'bags', 'files'].includes(setTab) ? setTab : 'book');
   cleanup = () => { if (viewer) viewer.dispose(); if (keyHandler) document.removeEventListener('keydown', keyHandler); book.dispose(); };
 }
 
@@ -207,9 +213,9 @@ async function savePDF(model, book, btn) {
   btn.textContent = label; btn.disabled = false;
 }
 
-function bookTab(panel, model, book) {
+function bookTab(panel, model, book, startPage = 0) {
   const pages = () => book.pages;
-  let i = 0;
+  let i = startPage;
   panel.innerHTML = `<div class="book">
     <div class="jump" id="jump"></div>
     <div class="stage"><div class="sheet" id="sheet"><div class="spin">Preparing your booklet…</div></div>
@@ -260,7 +266,7 @@ function bookTab(panel, model, book) {
   $('#pair').onchange = e => { prefs.pairing = e.target.checked; savePrefs(); book.setPairing(e.target.checked); jumps(); go(0); };
   $('#pdf').onclick = e => savePDF(model, book, e.currentTarget);
   jumps();
-  go(0);
+  go(startPage);
   return e => {
     if (e.target.closest('input,textarea,select')) return;
     if (e.key === 'ArrowRight') { e.preventDefault(); go(i + 1); }
@@ -268,37 +274,186 @@ function bookTab(panel, model, book) {
   };
 }
 
-function viewerTab(panel, model) {
-  panel.innerHTML = `<div class="viewer" id="viewer"><div class="vhint">Drag to turn · scroll or pinch to zoom · right-drag to move</div></div>
-    <div class="vbar"><button class="btn dark sm" id="play">▶ Play the build</button>
-      <input type="range" id="vstep" min="0" max="${model.steps.length - 1}" value="${model.steps.length - 1}" aria-label="Build step">
-      <span class="pageno" id="vlabel"></span>
+// ---------------------------------------------------------------- 3D build: stop-motion on a turntable
+const SPEEDS = [['3', 'Slow'], ['auto', 'Steady'], ['30', 'Fast'], ['90', 'Very fast']];
+function viewerTab(panel, model, book, nav, opt = {}) {
+  const pages = book.pages;
+  const nPages = pages.length;
+  const pageOfStep = new Map();
+  pages.forEach(pg => { if (pg.type === 'steps') for (const si of pg.steps) pageOfStep.set(si, pg); });
+  panel.innerHTML = `<div class="viewer stage3d" id="viewer" tabindex="0" aria-label="The model on a turntable. Left and right arrows turn it, up and down tilt, space plays the build.">
+      <div class="vtop"><div class="vpage"><b id="vpage"></b><span id="vstepl"></span></div><div class="vcall" id="vcall" aria-label="Pieces in this step"></div></div>
+      <div class="vangle" aria-hidden="true"><span id="vangle">0°</span></div>
+      <div class="vflag" id="vflag" hidden></div>
+      <div class="vhint">Drag sideways to spin the turntable · drag up or down to tilt · scroll or pinch to zoom</div>
+    </div>
+    <div class="vbar">
+      <div class="vctl">
+        <button class="btn ghost sm ic" id="vstart" aria-label="Back to the start" title="Back to the start">⏮</button>
+        <button class="btn ghost sm ic" id="vprev" aria-label="Previous page" title="Previous page">◀</button>
+        <button class="btn primary sm vplay" id="vplay">▶ Build it</button>
+        <button class="btn ghost sm ic" id="vnext" aria-label="Next page" title="Next page">▶</button>
+        <button class="btn ghost sm ic" id="vend" aria-label="Finished model" title="Finished model">⏭</button>
+      </div>
+      <input type="range" id="vpos" min="0" max="1" value="1" aria-label="Pieces placed">
+      <span class="pageno" id="vcount"></span>
+    </div>
+    <div class="vbar">
+      <label class="toggle">Speed <select class="field sm" id="vspeed">${SPEEDS.map(([v, l]) => `<option value="${v}"${v === 'auto' ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="toggle"><input type="checkbox" id="vspin" checked> Spin the turntable</label>
       <label class="toggle"><input type="checkbox" id="vlines" checked> Outlines</label>
-      <button class="btn ghost sm" id="vreset">Reset view</button></div>`;
-  let viewer = null, timer = null;
-  const main = model.steps.filter(s => s.kind !== 'sub');
-  const label = si => { const s = model.steps[si]; $('#vlabel').textContent = si >= model.steps.length - 1 ? 'Finished model' : `Step ${si + 1} of ${model.steps.length} · Bag ${s.bag}`; };
-  const stop = () => { clearInterval(timer); timer = null; $('#play').textContent = '▶ Play the build'; };
-  import('./render/viewer.js').then(({ Viewer }) => {
+      <span class="grow"></span>
+      <button class="btn ghost sm" id="vbook">Open this page</button>
+      <button class="btn ghost sm" id="vreset">Reset view</button>
+    </div>`;
+  let stage = null, stops = [], curBatch = null;
+  const icons = new Map();
+  const icon = (p, c) => {
+    const k = p + '|' + c;
+    if (!icons.has(k)) icons.set(k, book.icon(p, c, 24).catch(() => ''));
+    return icons.get(k);
+  };
+  const rateFor = v => (v === 'auto' ? Math.max(6, Math.min(40, Math.round(model.parts.length / 75))) : +v);
+  const finished = () => {
+    $('#vpage').textContent = 'Finished model';
+    $('#vstepl').textContent = `${fmt(model.parts.length)} pieces · ${model.steps.length} steps · ${model.bags.length} bags`;
+    $('#vcall').innerHTML = '';
+  };
+  const onStep = b => {
+    curBatch = b;
+    if (stage && stage.shown >= stage.total && !stage.playing) return finished();
+    const s = b.step;
+    const pg = pageOfStep.get(b.i);
+    $('#vpage').textContent = pg ? `Page ${pg.n} of ${nPages}` : '';
+    const sub = s.kind === 'attach' ? model.subs[s.sub] : null;
+    $('#vstepl').textContent = `Step ${b.i + 1} · Bag ${s.bag}` + (sub ? ` · ${sub.name}${sub.mult > 1 ? ` ×${sub.mult}` : ''}` : '');
+    const rows = tally(model.parts, b.parts).sort((a, c) => c.n - a.n);
+    const shown = rows.slice(0, 8);
+    const call = $('#vcall');
+    call.innerHTML = shown.map(r => `<span class="cp" title="${esc(PARTS[r.p].name)}, ${esc(COLORS[r.c]?.name || r.c)}"><span class="ci" data-k="${r.p}|${r.c}"></span><b>${r.n}x</b></span>`).join('') +
+      (rows.length > 8 ? `<span class="cp more">+${rows.length - 8}</span>` : '');
+    for (const el of $$('.ci', call)) {
+      const [p, c] = el.dataset.k.split('|');
+      icon(p, c).then(url => { if (url && el.isConnected) el.innerHTML = `<img alt="" src="${url}">`; });
+    }
+  };
+  const onProgress = (n, total) => {
+    $('#vpos').max = total; $('#vpos').value = n;
+    $('#vcount').textContent = `${fmt(n)} of ${fmt(total)} pieces`;
+    $('#vprev').disabled = n === 0; $('#vstart').disabled = n === 0;
+    $('#vnext').disabled = $('#vend').disabled = n >= total;
+    if (n >= total && stage && !stage.playing) finished();
+  };
+  const onPlay = on => { $('#vplay').textContent = on ? '❚❚ Pause' : stage && stage.shown >= stage.total ? '↺ Build it again' : '▶ Build it'; };
+  const onAngle = a => { const el = $('#vangle'); if (el) el.textContent = Math.round(a) % 360 + '°'; };
+  const goPage = dir => {
+    if (!stage) return;
+    stage.pause();
+    const n = stage.shown;
+    const at = dir > 0 ? (stops.find(s => s.at > n)?.at ?? stage.total) : ([...stops].reverse().find(s => s.at < n)?.at ?? 0);
+    stage.seek(at);
+  };
+  const flag = f => {
+    const box = $('#vflag');
+    if (!f) { box.hidden = true; stage && stage.clearFlag(); return; }
+    box.hidden = false;
+    box.innerHTML = `<b>${f.level === 'error' ? 'Problem' : 'Note'} · step ${f.step + 1}</b><span>${esc(f.message)}</span><button class="btn ghost sm" id="vunflag">Clear</button>`;
+    $('#vunflag').onclick = () => flag(null);
+  };
+  import('./render/stage.js').then(({ BuildStage }) => {
     if (!$('#viewer')) return;
-    viewer = new Viewer($('#viewer'));
-    viewer.setModel(model);
-    label(model.steps.length - 1);
-    $('#vstep').oninput = e => { stop(); viewer.showStep(+e.target.value, true); label(+e.target.value); };
-    $('#vlines').onchange = e => viewer.setLines(e.target.checked);
-    $('#vreset').onclick = () => viewer.resetCamera();
-    $('#play').onclick = () => {
-      if (timer) return stop();
-      let k = 0;
-      $('#play').textContent = '❚❚ Pause';
-      timer = setInterval(() => {
-        if (k >= main.length) { stop(); viewer.showStep(model.steps.length - 1); label(model.steps.length - 1); return; }
-        const si = main[k++].i;
-        viewer.showStep(si, true); $('#vstep').value = si; label(si);
-      }, Math.max(120, Math.min(600, 24000 / main.length)));
-    };
+    stage = new BuildStage($('#viewer'), { onStep, onProgress, onPlay, onAngle });
+    stage.setModel(model);
+    stage.setRate(rateFor('auto'));
+    stops = stage.pageStops(pages);
+    if (opt.focus) {
+      // shown from the build check: the model as it stands after that step, the pieces in red
+      const b = stage.batches.find(x => x.i >= opt.focus.step) || stage.batches[stage.batches.length - 1];
+      stage.seek(b ? b.start + b.n : stage.total);
+      stage.flag(opt.focus.parts);
+      $('#vspin').checked = false;
+      flag(opt.focus);
+    }
+    onPlay(false);
+    $('#vplay').onclick = () => (stage.playing ? stage.pause() : stage.play());
+    $('#vstart').onclick = () => { stage.pause(); stage.seek(0); };
+    $('#vend').onclick = () => { stage.pause(); stage.seek(stage.total); onPlay(false); };
+    $('#vprev').onclick = () => goPage(-1);
+    $('#vnext').onclick = () => goPage(1);
+    $('#vpos').oninput = e => { stage.pause(); stage.seek(+e.target.value); onPlay(false); };
+    $('#vspeed').onchange = e => stage.setRate(rateFor(e.target.value));
+    $('#vspin').onchange = e => stage.setSpin(e.target.checked);
+    $('#vlines').onchange = e => stage.setLines(e.target.checked);
+    $('#vreset').onclick = () => stage.resetView();
+    $('#vbook').onclick = () => { const pg = curBatch && pageOfStep.get(curBatch.i); nav.show('book', { page: pg ? pg.n - 1 : 0 }); };
   }).catch(e => { $('#viewer').innerHTML = `<div class="spin">3D view unavailable: ${esc(e.message)}</div>`; });
-  return { dispose() { stop(); viewer && viewer.dispose(); } };
+  return {
+    dispose() { stage && stage.dispose(); stage = null; },
+    key: e => {
+      if (!stage || e.target.closest('input,textarea,select')) return;
+      const k = e.key;
+      if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); stage.turnBy(k === 'ArrowLeft' ? -15 : 15); }
+      else if (k === 'ArrowUp' || k === 'ArrowDown') { e.preventDefault(); stage.tiltBy(k === 'ArrowUp' ? 0.08 : -0.08); }
+      else if (k === ' ' && !e.target.closest('button')) { e.preventDefault(); stage.playing ? stage.pause() : stage.play(); }
+      else if (k === 'PageDown' || k === ']') { e.preventDefault(); goPage(1); }
+      else if (k === 'PageUp' || k === '[') { e.preventDefault(); goPage(-1); }
+    },
+  };
+}
+
+// ---------------------------------------------------------------- build check
+const checkCache = new WeakMap();
+function checkTab(panel, model, book, nav) {
+  const pageOfStep = new Map();
+  book.pages.forEach(pg => { if (pg.type === 'steps') for (const si of pg.steps) pageOfStep.set(si, pg); });
+  panel.innerHTML = `<div class="check">
+    <div class="verdict" id="cverdict"><div class="vd-ic busy" aria-hidden="true"></div><div><h3>Checking the build…</h3><p class="muted" id="cprog">Mapping every stud and socket.</p></div></div>
+    <div id="cbody"></div>
+    <details class="how"><summary>How the build check works</summary>
+      <ol>
+        <li><b>Connections.</b> Every piece has a map of its studs and the sockets underneath it; two pieces are joined where a stud sits in a socket (glass and doors clip into their frames).</li>
+        <li><b>Piece by piece.</b> The instructions are replayed one piece at a time. Each piece has to clip onto something already built, or onto the table, when it goes down; anything that never connects to the model is flagged.</li>
+        <li><b>Clutch.</b> Wherever a single joint is all that holds part of the model on, the weight hanging off it and its leverage are compared with what that many studs can hold.</li>
+        <li><b>Physics.</b> A rigid-body simulation (Rapier) drops the model onto a table under real gravity, for the finished model and for every step where something is not yet clipped in, and watches for anything that falls, slides or tips over.</li>
+      </ol>
+      <p class="muted small">The same check runs on every library set before each build of the app (<code>npm run verify</code>).</p>
+    </details>
+  </div>`;
+  const render = r => {
+    if (!$('#cverdict')) return;
+    const nErr = r.errors, nWarn = r.warnings;
+    const sims = r.physics ? `${r.physics.simulated} physics simulation${r.physics.simulated === 1 ? '' : 's'}` : 'no physics';
+    $('#cverdict').className = 'verdict ' + (r.ok ? 'ok' : 'bad');
+    $('#cverdict').innerHTML = `<div class="vd-ic" aria-hidden="true">${r.ok ? '✓' : '!'}</div><div>
+      <h3>${r.ok ? 'Passes the build check' : `${nErr} problem${nErr > 1 ? 's' : ''} found`}</h3>
+      <p class="muted">${fmt(r.pieces)} pieces · ${fmt(r.connections)} connections · ${fmt(r.steps)} steps replayed piece by piece · ${sims} · ${(r.ms / 1000).toFixed(1)} s</p>
+      <p>${r.ok ? `Every piece clips onto the model when it goes down, and nothing falls, slides or tips in the simulation.${nWarn ? ` ${nWarn} note${nWarn > 1 ? 's' : ''} below: places where you will need to hold a piece until a later step locks it in.` : ''}` : 'Some pieces would not stay on. They are listed below; open each one in 3D to see it in red.'}</p></div>`;
+    const list = r.issues;
+    const label = { floating: 'Falls off', 'sub-apart': 'Sub-build falls apart', unstable: 'Moves in simulation', tips: 'Tips while building', clutch: 'Joint overloaded', held: 'Hold in place', 'sub-loose': 'Sub-build piece', 'sub-detached': 'Hold while attaching' };
+    const item = (q, k) => {
+      const pg = pageOfStep.get(q.step);
+      return `<li class="ci-${q.level}"><span class="lv">${q.level === 'error' ? 'Problem' : 'Note'}</span>
+        <div><b>${esc(label[q.kind] || q.kind)}</b> <span class="muted small">step ${q.step + 1}${pg ? ` · page ${pg.n}` : ''}${q.until !== undefined ? ` · until step ${q.until + 1}` : ''}${q.physics ? ` · ${q.physics === 'falls' ? 'falls in the simulation' : 'rests in place in the simulation'}` : ''}</span><p>${esc(q.message)}</p></div>
+        <div class="acts"><button class="btn ghost sm" data-3d="${k}">Show in 3D</button>${pg ? `<button class="btn ghost sm" data-pg="${pg.n - 1}">Page ${pg.n}</button>` : ''}</div></li>`;
+    };
+    let all = false;
+    const draw = () => {
+      const shown = all ? list : list.slice(0, 40);
+      $('#cbody').innerHTML = (list.length ? `<ol class="clist">${shown.map(item).join('')}</ol>` : '') +
+        (list.length > shown.length ? `<button class="btn ghost sm" id="call">Show all ${list.length}</button>` : '') +
+        (!r.ok && nav.mine ? `<div class="row"><button class="btn primary sm" id="cfix">Ask Claude to fix these</button></div>` : '');
+      $$('[data-3d]').forEach(b => b.onclick = () => { const q = list[+b.dataset['3d']]; nav.show('3d', { focus: { step: q.step, parts: q.parts, message: q.message, level: q.level } }); });
+      $$('[data-pg]').forEach(b => b.onclick = () => nav.show('book', { page: +b.dataset.pg }));
+      if ($('#call')) $('#call').onclick = () => { all = true; draw(); };
+      if ($('#cfix')) $('#cfix').onclick = () => refineDialog(nav.spec, 'Fix these build problems so every piece clips onto the model: ' + list.filter(q => q.level === 'error').slice(0, 8).map(q => q.message).join(' '));
+    };
+    draw();
+  };
+  const hit = checkCache.get(model);
+  if (hit) { hit.then(render); return; }
+  const job = runBuildCheck(model, { onProgress: (i, n) => { const el = $('#cprog'); if (el) el.textContent = `Simulating with physics… ${i} of ${n}`; } });
+  checkCache.set(model, job);
+  job.then(render).catch(e => { checkCache.delete(model); const el = $('#cverdict'); if (el) el.innerHTML = `<div class="err">The build check could not run: ${esc(e.message)}</div>`; });
 }
 
 function partsTab(panel, model, book) {
@@ -521,7 +676,7 @@ function finishDesign(spec) {
   if (m.parts.length < 20) throw new Error('The design came out too small to build. Try adding more detail.');
   const { spec: saved, stored } = saveCreation(spec);
   if (!stored) toast('Saved for this visit only: browser storage is full or off.');
-  setTab = 'book'; location.hash = '#set-' + saved.id;
+  setTab = nextTab || 'book'; nextTab = null; location.hash = '#set-' + saved.id;
 }
 
 async function runDesign(args, { refine = null, onDone } = {}) {
@@ -541,6 +696,14 @@ async function runDesign(args, { refine = null, onDone } = {}) {
     });
     $('#pstat') && ($('#pstat').textContent = 'Fitting the bricks, planning steps and bags…');
     await new Promise(r => setTimeout(r, 30));
+    // every new design goes through the same build check as the library sets
+    try {
+      $('#pstat') && ($('#pstat').textContent = 'Checking that every piece clips on, with a physics simulation…');
+      const r = await runBuildCheck(buildModel(JSON.parse(JSON.stringify(spec))));
+      setTimeout(() => toast(r.ok ? 'Build check passed: every piece clips on and nothing falls.' : `Build check: ${r.errors} problem${r.errors > 1 ? 's' : ''} found. See the Build check tab.`), 400);
+      nextTab = r.ok ? null : 'check';
+      if (!r.ok) setTab = 'check';
+    } catch {}
     if (onDone) onDone(spec); else finishDesign(spec);
   } catch (e) {
     if (!prog.isConnected) return;
@@ -553,9 +716,9 @@ async function runDesign(args, { refine = null, onDone } = {}) {
   } finally { abortCtl = null; }
 }
 
-function refineDialog(spec) {
+function refineDialog(spec, prefill = '') {
   modal(`<header><h2>Change this set</h2><button class="x" data-close aria-label="Close">×</button></header>
-    <label class="lbl">What should Claude change?<textarea class="field" id="rtext" placeholder="e.g. Add a second floor with a balcony, make the roof blue, add a pond with ducks"></textarea></label>
+    <label class="lbl">What should Claude change?<textarea class="field" id="rtext" placeholder="e.g. Add a second floor with a balcony, make the roof blue, add a pond with ducks">${esc(prefill)}</textarea></label>
     <div class="row"><button class="btn primary" id="go">Rebuild the set</button></div><div id="prog"></div>`, (el, close) => {
     $('#go', el).onclick = () => {
       const p = $('#rtext', el).value.trim();

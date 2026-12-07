@@ -1,0 +1,30 @@
+name: Brick Studio build check
+
+on:
+  push:
+    paths: ['brick-studio/**', '.github/workflows/brick-studio-verify.yml']
+  pull_request:
+    paths: ['brick-studio/**', '.github/workflows/brick-studio-verify.yml']
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: brick-studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: brick-studio/package-lock.json
+      - run: npm ci
+      # connections, piece-by-piece replay, clutch loads and a Rapier physics run for every set
+      - run: npm run verify -- --json verify-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-check-report
+          path: brick-studio/verify-report.json
+      - run: npm run build --ignore-scripts
