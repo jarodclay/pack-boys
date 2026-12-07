@@ -18,7 +18,15 @@ kbd { font-family: var(--body); font-size: .62em; font-weight: 700; padding: 2px
   background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.25); vertical-align: middle; letter-spacing: 0; }
 
 #stage {
-  --board: #0c2d6b; --accent: #f5c242; --bg: #030b20;
+  --board: #10386b; --accent: #ffffff;
+  --bg: color-mix(in srgb, var(--board) 14%, black);
+  --panel: color-mix(in srgb, var(--board) 50%, black);
+  --panel-lo: color-mix(in srgb, var(--board) 22%, black);
+  --field: color-mix(in srgb, var(--board) 45%, black);
+  --line: color-mix(in srgb, var(--board) 80%, white);
+  --line-hi: color-mix(in srgb, var(--board) 55%, white);
+  --link: color-mix(in srgb, var(--board) 35%, white);
+  --accent-soft: color-mix(in srgb, var(--accent) 30%, white);
   --board-hi: color-mix(in srgb, var(--board) 72%, white);
   --board-lo: color-mix(in srgb, var(--board) 62%, black);
   --board-xlo: color-mix(in srgb, var(--board) 32%, black);
@@ -98,7 +106,7 @@ button:disabled { opacity: .3; cursor: not-allowed; }
 
 /* ---------- team cards ---------- */
 .scorebar { display: flex; justify-content: center; gap: 26px; }
-.team { position: relative; width: 430px; min-height: 140px; flex-shrink: 0; border-radius: 14px; background: linear-gradient(180deg, #0d1a3b, #060d22);
+.team { position: relative; width: 430px; min-height: 140px; flex-shrink: 0; border-radius: 14px; background: linear-gradient(180deg, var(--panel), var(--panel-lo));
   border: 2px solid rgba(255,255,255,.09); border-top: 9px solid var(--tc); padding: 10px 18px 12px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 8px 26px rgba(0,0,0,.6);
   transition: opacity .25s, box-shadow .25s, transform .25s; }
@@ -117,8 +125,8 @@ button:disabled { opacity: .3; cursor: not-allowed; }
 .team.winner { box-shadow: 0 0 0 4px var(--good), 0 0 44px rgba(51,209,122,.55); transform: translateY(-4px); }
 .team.flash-good { animation: flashGood 1s; }
 .team.flash-bad { animation: flashBad 1s; }
-@keyframes flashGood { 0%,100% { background: linear-gradient(180deg,#0d1a3b,#060d22); } 25% { background: linear-gradient(180deg,#1f8f53,#0c4a2b); } }
-@keyframes flashBad { 0%,100% { background: linear-gradient(180deg,#0d1a3b,#060d22); } 25% { background: linear-gradient(180deg,#b3333b,#5a1418); } }
+@keyframes flashGood { 0%,100% { background: linear-gradient(180deg,var(--panel),var(--panel-lo)); } 25% { background: linear-gradient(180deg,#1f8f53,#0c4a2b); } }
+@keyframes flashBad { 0%,100% { background: linear-gradient(180deg,var(--panel),var(--panel-lo)); } 25% { background: linear-gradient(180deg,#b3333b,#5a1418); } }
 .tbtns { display: flex; gap: 12px; margin-top: 8px; }
 .btn-ok, .btn-no { width: 92px; height: 48px; border-radius: 10px; border: none; font-size: 30px; font-weight: 800; cursor: pointer; color: #fff;
   box-shadow: 0 4px 0 rgba(0,0,0,.35); }
@@ -133,7 +141,7 @@ button:disabled { opacity: .3; cursor: not-allowed; }
 .clue-head .cval { font-size: 46px; font-weight: 700; color: var(--accent); text-shadow: 2px 3px 0 rgba(0,0,0,.5); white-space: nowrap; }
 .timer { position: relative; height: 14px; margin: 16px 50px 0; background: rgba(0,0,0,.35); border-radius: 7px; overflow: hidden; visibility: hidden; }
 .timer.on, .timer.done { visibility: visible; }
-.timer .bar { position: absolute; inset: 0; background: linear-gradient(90deg, var(--accent), #fff6cf); transform-origin: left center; }
+.timer .bar { position: absolute; inset: 0; background: linear-gradient(90deg, var(--accent), var(--accent-soft)); transform-origin: left center; }
 .timer.low .bar { background: linear-gradient(90deg, var(--bad), #ff9aa0); }
 .timer.done .bar { transform: scaleX(0) !important; }
 .timer .secs { display: none; }
@@ -164,7 +172,7 @@ button:disabled { opacity: .3; cursor: not-allowed; }
 .kicker { font-family: var(--display); font-weight: 600; font-size: 40px; letter-spacing: 6px; text-transform: uppercase; color: var(--accent);
   text-shadow: 2px 3px 0 rgba(0,0,0,.5); animation: fadeUp .6s both; }
 .big-title { font-family: var(--display); font-weight: 700; font-size: 150px; line-height: .98; text-transform: uppercase; letter-spacing: 3px;
-  background: linear-gradient(180deg, #ffffff 0%, #fff7dc 45%, var(--accent) 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  background: linear-gradient(180deg, #ffffff 0%, var(--accent-soft) 45%, var(--accent) 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 8px 0 rgba(0,0,0,.45)); animation: popIn .9s cubic-bezier(.2,1.4,.4,1) both; max-width: 1760px; }
 .big-title.mid { font-size: 118px; }
 .subtitle { font-size: 44px; font-weight: 700; margin-top: 18px; opacity: .92; animation: fadeUp .6s .3s both; }
@@ -202,7 +210,7 @@ button:disabled { opacity: .3; cursor: not-allowed; }
 .tpick small { display: block; font-size: 20px; opacity: .8; }
 .tpick.on { background: var(--tc); color: #111; }
 .wager-input { width: 260px; font-family: var(--display); font-size: 46px; font-weight: 700; text-align: center; padding: 6px 12px; border-radius: 12px;
-  border: 3px solid var(--accent); background: #071232; color: #fff; outline: none; }
+  border: 3px solid var(--accent); background: var(--field); color: #fff; outline: none; }
 
 /* ---------- final round ---------- */
 .final-screen .big-title { font-size: 130px; }
@@ -229,10 +237,10 @@ button:disabled { opacity: .3; cursor: not-allowed; }
 .final-answer { margin-top: 26px; }
 
 /* ---------- winner ---------- */
-.winner-screen { background: radial-gradient(circle at 50% 40%, var(--board) 0%, var(--board-lo) 42%, #01040c 85%); }
+.winner-screen { background: radial-gradient(circle at 50% 40%, var(--board) 0%, var(--board-lo) 42%, var(--bg) 85%); }
 .win-logo { max-height: 110px; max-width: 520px; object-fit: contain; margin-bottom: 12px; animation: popIn .7s both; }
 .congrats { font-family: var(--display); font-weight: 700; font-size: 120px; text-transform: uppercase; letter-spacing: 6px; line-height: 1;
-  background: linear-gradient(180deg, #fff 0%, #fff3c4 40%, var(--accent) 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  background: linear-gradient(180deg, #fff 0%, var(--accent-soft) 40%, var(--accent) 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 7px 0 rgba(0,0,0,.45)); animation: popIn 1s cubic-bezier(.2,1.5,.4,1) both; }
 .wteam { font-family: var(--display); font-weight: 700; font-size: 136px; text-transform: uppercase; letter-spacing: 3px; line-height: 1.05; color: var(--tc);
   text-shadow: 0 0 40px rgba(255,255,255,.25), 4px 6px 0 rgba(0,0,0,.55); animation: winPulse 2.4s .9s ease-in-out infinite, popIn .9s .35s both; margin-top: 14px; max-width: 1800px; }
@@ -250,7 +258,7 @@ button:disabled { opacity: .3; cursor: not-allowed; }
 /* ---------- modals ---------- */
 .modal-back { position: absolute; inset: 0; background: rgba(0,0,0,.62); display: flex; align-items: center; justify-content: center; pointer-events: auto; animation: fadeIn .18s; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-.modal { background: linear-gradient(180deg, #12244d, #0a1531); border: 2px solid rgba(255,255,255,.14); border-radius: 20px; padding: 34px 42px;
+.modal { background: linear-gradient(180deg, var(--panel), var(--panel-lo)); border: 2px solid rgba(255,255,255,.14); border-radius: 20px; padding: 34px 42px;
   min-width: 760px; max-width: 1600px; max-height: 1000px; overflow: auto; box-shadow: 0 30px 90px rgba(0,0,0,.8); animation: popIn .25s both; }
 .modal h2 { font-family: var(--display); font-size: 46px; margin: 0 0 20px; text-transform: uppercase; letter-spacing: 1px; color: var(--accent); }
 .modal p { font-size: 24px; line-height: 1.4; }
@@ -263,7 +271,7 @@ button:disabled { opacity: .3; cursor: not-allowed; }
 .score-row .n { font-family: var(--display); font-size: 32px; color: var(--tc); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .score-row .s { font-family: var(--display); font-size: 40px; font-weight: 700; }
 .score-row .s.neg { color: var(--bad); }
-.score-row input { width: 100%; font-size: 26px; padding: 8px 10px; border-radius: 10px; border: 2px solid #2a4a8a; background: #071232; color: #fff; text-align: center; }
+.score-row input { width: 100%; font-size: 26px; padding: 8px 10px; border-radius: 10px; border: 2px solid var(--line); background: var(--field); color: #fff; text-align: center; }
 .keys-table { display: grid; grid-template-columns: 330px 1fr; gap: 10px 24px; font-size: 24px; }
 .keys-table kbd { font-size: 20px; margin: 0 4px 0 0; }
 .keys-table div:nth-child(odd) { text-align: right; }
@@ -290,34 +298,34 @@ button:disabled { opacity: .3; cursor: not-allowed; }
 .right-col .panel { flex: 1; display: flex; flex-direction: column; }
 .field { margin-bottom: 12px; }
 .field label { display: block; font-size: 15px; font-weight: 700; opacity: .7; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 1.5px; }
-.setup input[type=text], .setup textarea { width: 100%; background: #0a1838; border: 2px solid #233f78; border-radius: 10px; color: #fff;
+.setup input[type=text], .setup textarea { width: 100%; background: var(--field); border: 2px solid var(--line); border-radius: 10px; color: #fff;
   font-family: var(--body); font-size: 22px; font-weight: 600; padding: 9px 14px; outline: none; user-select: text; }
 .setup textarea { resize: none; font-size: 19px; font-weight: 500; line-height: 1.35; }
 .setup input:focus, .setup textarea:focus { border-color: var(--accent); }
 .team-edit { display: grid; grid-template-columns: 14px 1fr; gap: 0 14px; margin-bottom: 12px; }
 .team-edit .swatch { border-radius: 7px; background: var(--tc); grid-row: span 2; }
 .team-edit input { margin-bottom: 6px; color: var(--tc) !important; text-transform: uppercase; font-family: var(--display) !important; letter-spacing: 1px; font-size: 26px !important; }
-.seg { display: inline-flex; border-radius: 10px; overflow: hidden; border: 2px solid #2a4a8a; vertical-align: middle; }
-.seg button { background: #0a1838; color: #fff; border: none; padding: 7px 14px; font-size: 20px; cursor: pointer; font-family: var(--display); letter-spacing: .5px; }
-.seg button + button { border-left: 1px solid #2a4a8a; }
+.seg { display: inline-flex; border-radius: 10px; overflow: hidden; border: 2px solid var(--line); vertical-align: middle; }
+.seg button { background: var(--field); color: #fff; border: none; padding: 7px 14px; font-size: 20px; cursor: pointer; font-family: var(--display); letter-spacing: .5px; }
+.seg button + button { border-left: 1px solid var(--line); }
 .seg button.on { background: var(--accent); color: #141414; font-weight: 700; }
 .tabs { display: flex; gap: 10px; margin-bottom: 14px; align-items: center; }
 .tab { font-family: var(--display); font-size: 26px; text-transform: uppercase; letter-spacing: 1px; padding: 8px 22px; border-radius: 12px; cursor: pointer;
-  background: #0a1838; border: 2px solid #233f78; color: #fff; }
+  background: var(--field); border: 2px solid var(--line); color: #fff; }
 .tab.on { background: var(--board); border-color: var(--accent); }
 .tab .cnt { font-size: 18px; margin-left: 8px; padding: 1px 9px; border-radius: 999px; background: rgba(255,255,255,.15); }
 .tab .cnt.ok { background: var(--good); color: #082; color: #04210f; }
 .tabs .grow { flex: 1; }
 .chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; overflow: auto; padding: 12px 12px 4px 4px; }
-.chip { position: relative; padding: 10px 14px 18px; border-radius: 12px; background: #0b1b40; border: 2px solid #22396d; cursor: pointer;
+.chip { position: relative; padding: 10px 14px 18px; border-radius: 12px; background: var(--panel); border: 2px solid var(--line); cursor: pointer;
   font-family: var(--display); font-size: 22px; line-height: 1.1; text-transform: uppercase; letter-spacing: .5px; min-height: 76px;
   display: flex; align-items: center; transition: transform .1s, border-color .15s; }
-.chip:hover { border-color: #5a7cc4; transform: translateY(-1px); }
+.chip:hover { border-color: var(--line-hi); transform: translateY(-1px); }
 .chip.sel { background: var(--board); border-color: var(--accent); box-shadow: 0 0 18px var(--accent-glow); }
 .chip .num { position: absolute; top: -11px; right: -11px; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: #141414;
   font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 20px; }
 .chip .usedtag { position: absolute; bottom: 3px; left: 14px; right: 10px; font-family: var(--body); font-size: 11.5px; font-weight: 600; opacity: .75;
-  text-transform: none; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #ffd27a; }
+  text-transform: none; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--accent-soft); }
 .chip.used:not(.sel) { opacity: .55; }
 .chip.final-chip { min-height: 96px; }
 .chip.final-chip small { display: block; font-family: var(--body); font-size: 13px; text-transform: none; opacity: .7; letter-spacing: 0; margin-top: 4px; }
@@ -328,10 +336,25 @@ button:disabled { opacity: .3; cursor: not-allowed; }
 .setup-foot .opt { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; }
 .setup-foot .opt .lab { opacity: .7; }
 .setup-foot .grow { flex: 1; }
-.setup-foot input[type=color] { width: 46px; height: 38px; border: 2px solid #2a4a8a; border-radius: 8px; background: none; padding: 0; cursor: pointer; }
+.setup-foot input[type=color] { width: 46px; height: 38px; border: 2px solid var(--line); border-radius: 8px; background: none; padding: 0; cursor: pointer; }
 .setup-foot .btn:not(.start-btn) { font-size: 20px; padding: 9px 16px; }
 .start-btn { font-size: 34px !important; padding: 12px 34px !important; }
-.small-link { background: none; border: none; color: #9fb6e8; text-decoration: underline; cursor: pointer; font-size: 16px; padding: 0; }
+.small-link { background: none; border: none; color: var(--link); text-decoration: underline; cursor: pointer; font-size: 16px; padding: 0; }
+
+/* ---------- logo plate (added automatically for dark logos) ---------- */
+#stage.logo-plate .logo, #stage.logo-plate .intro-logo, #stage.logo-plate .win-logo, #stage.logo-plate .setup-logo {
+  background: #fff; border-radius: 12px; box-sizing: content-box; }
+#stage.logo-plate .logo { padding: 6px 14px; max-height: 44px; }
+#stage.logo-plate .setup-logo { padding: 8px 16px; max-height: 64px; }
+#stage.logo-plate .intro-logo { padding: 18px 32px; }
+#stage.logo-plate .win-logo { padding: 12px 24px; }
+
+/* ---------- house rules ---------- */
+.house-rules { display: flex; gap: 18px; justify-content: center; margin: 4px 0 26px; animation: fadeUp .6s 1.1s both; }
+.house-rules span { font-family: var(--display); font-size: 26px; letter-spacing: 1px; text-transform: uppercase; color: #fff;
+  padding: 8px 20px; border-radius: 999px; border: 2px solid rgba(255,255,255,.28); background: rgba(0,0,0,.28); }
+.q-rule { text-align: center; font-family: var(--display); font-size: 30px; letter-spacing: 1.5px; text-transform: uppercase; opacity: .75; margin-bottom: 18px; }
+.boost-note { font-size: 30px; }
 
 </style>
 </head>
@@ -1192,7 +1215,8 @@ const ROUND_LABEL = ['Round One', 'Double Round', 'Final Round'];
 const TEAM_COLORS = ['#2ec5ef', '#ff8c42', '#c77dff', '#52e08a'];
 const LETTERS = 'ABCD';
 const DEF_TITLE = 'Envoy Mortgage Showdown';
-const DEF_COLORS = { board: '#0c2d6b', accent: '#f5c242' };
+const DEF_COLORS = { board: '#10386b', accent: '#ffffff' };   // Envoy: deep navy, white, near-black
+const GOLD_COLORS = { board: '#0c2d6b', accent: '#f5c242' };  // classic quiz-show gold
 const KEY = 'envoyShowdown.v1.';
 const W = 1920, H = 1080;
 const IS_HOST = location.hash === '#host'; // this window is the host (answers) screen
@@ -1218,13 +1242,17 @@ function defaultPrefs() {
   return {
     title: DEF_TITLE, subtitle: 'Lunch & Learn', teamCount: 3,
     teams: [0, 1, 2, 3].map(i => ({ name: 'Team ' + LETTERS[i], players: '' })),
-    cats: [[], []], finalIdx: -1, timer: 15, finalTimer: 30, sound: true, dd: [1, 2],
+    cats: [[], []], finalIdx: -1, timer: 10, finalTimer: 30, sound: true, dd: [1, 2],
     board: DEF_COLORS.board, accent: DEF_COLORS.accent, tab: 0, prepared: null
   };
 }
 let prefs = Object.assign(defaultPrefs(), store.get('prefs', {}));
 if (!Array.isArray(prefs.teams) || prefs.teams.length < 4) prefs.teams = defaultPrefs().teams.map((t, i) => (prefs.teams && prefs.teams[i]) || t);
 if (!Array.isArray(prefs.cats) || prefs.cats.length !== 2) prefs.cats = [[], []];
+// one-time updates for copies opened with an earlier version
+if (!(prefs.ver >= 2) && prefs.board === GOLD_COLORS.board && prefs.accent === GOLD_COLORS.accent) Object.assign(prefs, DEF_COLORS); // Envoy colors
+if (!(prefs.ver >= 3) && prefs.timer === 15) prefs.timer = 10;                                                                       // 10-second clues
+prefs.ver = 3;
 let used = store.get('used', null) || { topics: {}, q: {}, finals: {} };
 let logo = store.get('logo', null);
 let S = null;            // the game in progress (null while on the setup screen)
@@ -1250,6 +1278,27 @@ window.addEventListener('resize', fit);
 function applyTheme() {
   stage.style.setProperty('--board', prefs.board || DEF_COLORS.board);
   stage.style.setProperty('--accent', prefs.accent || DEF_COLORS.accent);
+  stage.classList.toggle('logo-plate', !!(logo && prefs.logoPlate));
+}
+// A logo with a transparent background and dark artwork (like a navy logo) gets a white plate
+// so it stays visible on the dark screen. Opaque images and light logos are shown as they are.
+function checkLogo(src, done) {
+  const img = new Image();
+  img.onload = () => {
+    const k = Math.min(1, 200 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(img.width * k)); cv.height = Math.max(1, Math.round(img.height * k));
+    const g = cv.getContext('2d'); g.drawImage(img, 0, 0, cv.width, cv.height);
+    const px = g.getImageData(0, 0, cv.width, cv.height).data;
+    let opaque = 0, n = 0, lum = 0, w = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      const a = px[i + 3] / 255; n++;
+      if (a > 0.9) opaque++;
+      if (a > 0.15) { w += a; lum += a * (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255; }
+    }
+    prefs.logoPlate = opaque / n < 0.9 && w > 0 && lum / w < 0.55; savePrefs(); if (done) done();
+  };
+  img.onerror = () => done && done();
+  img.src = src;
 }
 
 let toastT = 0;
@@ -1657,13 +1706,33 @@ function ddGo(el) {
   c.wager = w; Snd.select(); go('clue'); startClueTimer();
 }
 
+/* House rule: everyone plays the Final. A team at $0 or less is brought up to $500, or to $100 less
+   than the lowest team that has money if that is smaller. Never below $100, and never above that team. */
+function finalBankroll() {
+  const pos = S.teams.map(t => t.score).filter(v => v > 0);
+  if (!pos.length) return 500;
+  const low = Math.min.apply(null, pos);
+  const amt = Math.min(500, low - 100);
+  return amt >= 100 ? amt : Math.min(100, low);
+}
+function boostForFinal() {
+  if (S.final.boosted) return;
+  const amt = finalBankroll();
+  S.final.boosted = []; S.final.boostAmt = amt;
+  S.teams.forEach((t, i) => {
+    if (t.score > 0) return;
+    S.history.push({ t: i, d: amt - t.score, kind: 'boost' });
+    t.score = amt; S.final.boosted.push(i);
+  });
+}
+
 function cont() {
   if (!S) return;
   switch (S.phase) {
     case 'intro': go('board', { fill: true }); break;
     case 'roundEnd':
       if (S.round === 0) { S.round = 1; S.control = lowestTeam(); go('roundIntro'); }
-      else { S.round = 2; go('finalIntro'); }
+      else { S.round = 2; boostForFinal(); go('finalIntro'); }
       break;
     case 'roundIntro': go('board', { fill: true }); break;
     case 'finalIntro': go('finalWager'); break;
@@ -1675,7 +1744,7 @@ function endRoundNow() {
 }
 function skipToFinal() {
   if (!S) return;
-  stopTimer(); S.cur = null; S.round = 2; go('finalIntro');
+  stopTimer(); S.cur = null; S.round = 2; boostForFinal(); go('finalIntro');
 }
 
 function finalLock(el) {
@@ -1837,6 +1906,7 @@ function renderIntro() {
     <div class="big-title ${S.title.length > 22 ? 'mid' : ''}">${esc(S.title)}</div>
     ${S.subtitle ? `<div class="subtitle">${esc(S.subtitle)}</div>` : ''}
     <div class="intro-teams">${S.teams.map((t, i) => `<div class="it" style="--tc:${t.color};animation-delay:${0.6 + i * 0.15}s"><b>${esc(t.name)}</b><span>${esc(t.players.join(' · ')) || '&nbsp;'}</span></div>`).join('')}</div>
+    <div class="house-rules"><span>Slap the table to buzz in</span><span>Answer in the form of a question</span><span>Wrong answers lose points</span></div>
     <button class="btn primary big ctrl" data-act="continue">Let's play! ▶</button></div>`;
 }
 function renderRoundEnd() {
@@ -1858,14 +1928,22 @@ function renderFinalIntro() {
     <div class="big-title">Final Round</div>
     <div class="round-note">Today's category is</div>
     <div class="final-cat">${esc(S.final.cat)}</div>
+    ${boostNote()}
     <div class="round-note" style="animation-delay:.9s">Each team: secretly write down a wager, from $0 up to your current score</div>
     <button class="btn primary big ctrl" data-act="continue">Enter the wagers ▶</button></div>`;
+}
+function boostNote() {
+  const b = S.final.boosted || [];
+  if (!b.length) return '';
+  const names = b.map(i => `<b style="color:${S.teams[i].color}">${esc(S.teams[i].name)}</b>`);
+  const list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
+  return `<div class="round-note boost-note" style="animation-delay:.7s">Everyone plays! ${list} ${b.length > 1 ? 'start' : 'starts'} the Final with ${money(S.final.boostAmt)}.</div>`;
 }
 function wagerRows() {
   return S.teams.map((t, i) => {
     const max = Math.max(0, t.score);
     return `<div class="wrow" style="--tc:${t.color}"><div class="n">${esc(t.name)}</div><div class="s">${money(t.score)}</div>
-      <div class="m">${max > 0 ? 'Can wager $0 to ' + money(max) : 'Score is $0 or less, so no wager'}</div>
+      <div class="m">${max > 0 ? 'Can wager $0 to ' + money(max) : 'Score is $0 or less, so no wager'}${(S.final.boosted || []).includes(i) ? ' (everyone-plays bonus)' : ''}</div>
       <div>${max > 0 ? `<input class="wager wager-input" data-t="${i}" type="text" inputmode="numeric" autocomplete="off" value="${esc((S.final.drafts || [])[i] || '')}" placeholder="$">` : '<b>$0</b>'}</div></div>`;
   }).join('');
 }
@@ -1884,7 +1962,7 @@ function renderFinalClue() {
     <div class="clue-head"><div class="ccat">Final Round · ${esc(F.cat)}</div><div class="cval"></div></div>
     <div class="timer ${F.clockDone ? 'done' : ''}"><div class="bar"></div><div class="secs"></div></div>
     <div class="clue-body"><div class="clue-text" style="font-size:${clueFont(F.clue.length)}px">${esc(F.clue)}</div></div>
-    <div class="clue-foot"><div class="actions ctrl" style="margin-bottom:40px">${btn}</div></div></div>`;
+    <div class="clue-foot"><div class="q-rule">Write your response in the form of a question</div><div class="actions ctrl" style="margin-bottom:40px">${btn}</div></div></div>`;
 }
 function renderFinalReveal() {
   const F = S.final;
@@ -1965,7 +2043,7 @@ function renderSetup() {
       ${boardHTML}</div></div>
     <div class="setup-foot">
       <div class="opt"><span class="lab">Clue timer</span><span class="seg">${[0, 10, 15, 20, 30].map(v => `<button class="${(prefs.timer | 0) === v ? 'on' : ''}" data-act="timer" data-v="${v}">${v ? v + 's' : 'Off'}</button>`).join('')}</span></div>
-      <div class="opt"><span class="lab">Colors</span><input type="color" data-field="board" value="${esc(prefs.board)}" title="Board color"><input type="color" data-field="accent" value="${esc(prefs.accent)}" title="Accent color"><button class="small-link" data-act="colorsReset">reset</button></div>
+      <div class="opt"><span class="lab">Colors</span><input type="color" data-field="board" value="${esc(prefs.board)}" title="Board color"><input type="color" data-field="accent" value="${esc(prefs.accent)}" title="Accent color"><button class="small-link" data-act="colors" data-v="envoy" title="Envoy navy and white">Envoy</button><button class="small-link" data-act="colors" data-v="gold" title="Classic quiz-show navy and gold">Gold</button></div>
       <div class="opt"><span class="lab">Logo</span><button class="btn small" data-act="logo">${logo ? 'Change' : 'Upload'}</button>${logo ? '<button class="small-link" data-act="logoRemove">remove</button>' : ''}</div>
       <span class="grow"></span>
       <button class="btn" data-act="printKey" ${ready() ? '' : 'disabled'} title="Print the clues and answers for this exact board">Answer key</button>
@@ -2035,7 +2113,7 @@ function showHelp() {
     <div><kbd>T</kbd></div><div>Restart the clue timer</div>
     <div><kbd>H</kbd></div><div>Hide or show host controls on the TV</div>
     <div><kbd>F</kbd> / <kbd>M</kbd></div><div>Full screen / mute sounds</div>
-  </div><p style="font-size:20px;opacity:.8;margin-top:22px">Tip: click "Host screen" to open a second window that shows every answer. Drag it to your laptop screen and put this window on the TV.</p>
+  </div><p style="font-size:20px;opacity:.8;margin-top:22px">Responses must be phrased as a question ("What is escrow?"). If not, press Shift+number to mark it wrong.<br>Tip: click "Host screen" to open a second window that shows every answer. Drag it to your laptop screen and put this window on the TV.</p>
   <div class="actions" style="justify-content:flex-end"><button class="btn primary" data-act="close">Got it</button></div>`);
 }
 
@@ -2085,7 +2163,7 @@ function consoleBody() {
     const c = S.cur, q = curClue(), cat = S.boards[c.round].cats[c.c];
     const btn = (i, ok) => { const dis = c.result != null || c.tried.includes(i) || (c.dd && i !== c.ddTeam); return `<button class="${ok ? 'ok' : 'no'}" data-act="${ok ? 'right' : 'wrong'}" data-t="${i}" ${dis ? 'disabled' : ''}>${ok ? '✓' : '✗'} ${esc(S.teams[i].name)}</button>`; };
     return `<div class="q"><div class="cat">${esc(cat.name)} · ${c.dd ? 'DAILY DOUBLE: ' + esc(S.teams[c.ddTeam].name) + ' wagered ' + money(c.wager) : money(q.value)}</div>
-      <div class="timer"><div class="bar"></div></div><div class="clue">${esc(q.clue)}</div><div class="ans">${esc(q.ans)}</div>${q.note ? `<div class="note">${esc(q.note)}</div>` : ''}</div>
+      <div class="timer"><div class="bar"></div></div><div class="clue">${esc(q.clue)}</div><div class="ans">${esc(q.ans)}</div>${q.note ? `<div class="note">${esc(q.note)}</div>` : ''}<div class="muted" style="margin-top:8px">Only accept it if it's phrased as a question.</div></div>
       <div class="row">${S.teams.map((t, i) => btn(i, true)).join('')}</div><div class="row">${S.teams.map((t, i) => btn(i, false)).join('')}</div>
       <div class="row">${c.revealed ? '<span class="muted">Answer is showing on the TV.</span>' : '<button data-act="reveal">Show answer on TV (no points)</button>'}<button class="p" data-act="next">Back to board</button><button data-act="undo">Undo</button><button data-act="timerRestart">Restart timer</button></div>`;
   }
@@ -2280,8 +2358,8 @@ function act(a, el) {
     case 'randomFinal': randomFinal(); savePrefs(); render(); break;
     case 'timer': prefs.timer = +d.v; savePrefs(); render(); break;
     case 'logo': $('#logoFile').click(); break;
-    case 'logoRemove': logo = null; store.del('logo'); render(); break;
-    case 'colorsReset': prefs.board = DEF_COLORS.board; prefs.accent = DEF_COLORS.accent; savePrefs(); render(); break;
+    case 'logoRemove': logo = null; store.del('logo'); prefs.logoPlate = null; savePrefs(); render(); break;
+    case 'colors': Object.assign(prefs, d.v === 'gold' ? GOLD_COLORS : DEF_COLORS); savePrefs(); render(); break;
     case 'printKey': printKey(); break;
     case 'printBank': printBank(); break;
     case 'console': openConsole(); break;
@@ -2402,7 +2480,7 @@ $('#logoFile').addEventListener('change', e => {
       const scale = Math.min(1, 800 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
       cv.width = Math.round(img.width * scale); cv.height = Math.round(img.height * scale);
       cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-      logo = cv.toDataURL('image/png'); store.set('logo', logo); render(); toast('Logo saved');
+      logo = cv.toDataURL('image/png'); store.set('logo', logo); checkLogo(logo, render); render(); toast('Logo saved');
     };
     img.onerror = () => toast('That file could not be read as an image');
     img.src = reader.result;
@@ -2415,6 +2493,7 @@ $('#logoFile').addEventListener('change', e => {
 /* ---------------- boot ---------------- */
 if (!prefs.cats[0].length && !prefs.cats[1].length) { randomizeRound(0); randomizeRound(1); }
 if (prefs.finalIdx < 0) randomFinal();
+if (logo && prefs.logoPlate == null) checkLogo(logo, render);
 savePrefs();
 fit();
 render();

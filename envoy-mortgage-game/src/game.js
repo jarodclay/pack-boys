@@ -10,7 +10,8 @@ const ROUND_LABEL = ['Round One', 'Double Round', 'Final Round'];
 const TEAM_COLORS = ['#2ec5ef', '#ff8c42', '#c77dff', '#52e08a'];
 const LETTERS = 'ABCD';
 const DEF_TITLE = 'Envoy Mortgage Showdown';
-const DEF_COLORS = { board: '#0c2d6b', accent: '#f5c242' };
+const DEF_COLORS = { board: '#10386b', accent: '#ffffff' };   // Envoy: deep navy, white, near-black
+const GOLD_COLORS = { board: '#0c2d6b', accent: '#f5c242' };  // classic quiz-show gold
 const KEY = 'envoyShowdown.v1.';
 const W = 1920, H = 1080;
 const IS_HOST = location.hash === '#host'; // this window is the host (answers) screen
@@ -36,13 +37,17 @@ function defaultPrefs() {
   return {
     title: DEF_TITLE, subtitle: 'Lunch & Learn', teamCount: 3,
     teams: [0, 1, 2, 3].map(i => ({ name: 'Team ' + LETTERS[i], players: '' })),
-    cats: [[], []], finalIdx: -1, timer: 15, finalTimer: 30, sound: true, dd: [1, 2],
+    cats: [[], []], finalIdx: -1, timer: 10, finalTimer: 30, sound: true, dd: [1, 2],
     board: DEF_COLORS.board, accent: DEF_COLORS.accent, tab: 0, prepared: null
   };
 }
 let prefs = Object.assign(defaultPrefs(), store.get('prefs', {}));
 if (!Array.isArray(prefs.teams) || prefs.teams.length < 4) prefs.teams = defaultPrefs().teams.map((t, i) => (prefs.teams && prefs.teams[i]) || t);
 if (!Array.isArray(prefs.cats) || prefs.cats.length !== 2) prefs.cats = [[], []];
+// one-time updates for copies opened with an earlier version
+if (!(prefs.ver >= 2) && prefs.board === GOLD_COLORS.board && prefs.accent === GOLD_COLORS.accent) Object.assign(prefs, DEF_COLORS); // Envoy colors
+if (!(prefs.ver >= 3) && prefs.timer === 15) prefs.timer = 10;                                                                       // 10-second clues
+prefs.ver = 3;
 let used = store.get('used', null) || { topics: {}, q: {}, finals: {} };
 let logo = store.get('logo', null);
 let S = null;            // the game in progress (null while on the setup screen)
@@ -68,6 +73,27 @@ window.addEventListener('resize', fit);
 function applyTheme() {
   stage.style.setProperty('--board', prefs.board || DEF_COLORS.board);
   stage.style.setProperty('--accent', prefs.accent || DEF_COLORS.accent);
+  stage.classList.toggle('logo-plate', !!(logo && prefs.logoPlate));
+}
+// A logo with a transparent background and dark artwork (like a navy logo) gets a white plate
+// so it stays visible on the dark screen. Opaque images and light logos are shown as they are.
+function checkLogo(src, done) {
+  const img = new Image();
+  img.onload = () => {
+    const k = Math.min(1, 200 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(img.width * k)); cv.height = Math.max(1, Math.round(img.height * k));
+    const g = cv.getContext('2d'); g.drawImage(img, 0, 0, cv.width, cv.height);
+    const px = g.getImageData(0, 0, cv.width, cv.height).data;
+    let opaque = 0, n = 0, lum = 0, w = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      const a = px[i + 3] / 255; n++;
+      if (a > 0.9) opaque++;
+      if (a > 0.15) { w += a; lum += a * (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255; }
+    }
+    prefs.logoPlate = opaque / n < 0.9 && w > 0 && lum / w < 0.55; savePrefs(); if (done) done();
+  };
+  img.onerror = () => done && done();
+  img.src = src;
 }
 
 let toastT = 0;
@@ -475,13 +501,33 @@ function ddGo(el) {
   c.wager = w; Snd.select(); go('clue'); startClueTimer();
 }
 
+/* House rule: everyone plays the Final. A team at $0 or less is brought up to $500, or to $100 less
+   than the lowest team that has money if that is smaller. Never below $100, and never above that team. */
+function finalBankroll() {
+  const pos = S.teams.map(t => t.score).filter(v => v > 0);
+  if (!pos.length) return 500;
+  const low = Math.min.apply(null, pos);
+  const amt = Math.min(500, low - 100);
+  return amt >= 100 ? amt : Math.min(100, low);
+}
+function boostForFinal() {
+  if (S.final.boosted) return;
+  const amt = finalBankroll();
+  S.final.boosted = []; S.final.boostAmt = amt;
+  S.teams.forEach((t, i) => {
+    if (t.score > 0) return;
+    S.history.push({ t: i, d: amt - t.score, kind: 'boost' });
+    t.score = amt; S.final.boosted.push(i);
+  });
+}
+
 function cont() {
   if (!S) return;
   switch (S.phase) {
     case 'intro': go('board', { fill: true }); break;
     case 'roundEnd':
       if (S.round === 0) { S.round = 1; S.control = lowestTeam(); go('roundIntro'); }
-      else { S.round = 2; go('finalIntro'); }
+      else { S.round = 2; boostForFinal(); go('finalIntro'); }
       break;
     case 'roundIntro': go('board', { fill: true }); break;
     case 'finalIntro': go('finalWager'); break;
@@ -493,7 +539,7 @@ function endRoundNow() {
 }
 function skipToFinal() {
   if (!S) return;
-  stopTimer(); S.cur = null; S.round = 2; go('finalIntro');
+  stopTimer(); S.cur = null; S.round = 2; boostForFinal(); go('finalIntro');
 }
 
 function finalLock(el) {
@@ -655,6 +701,7 @@ function renderIntro() {
     <div class="big-title ${S.title.length > 22 ? 'mid' : ''}">${esc(S.title)}</div>
     ${S.subtitle ? `<div class="subtitle">${esc(S.subtitle)}</div>` : ''}
     <div class="intro-teams">${S.teams.map((t, i) => `<div class="it" style="--tc:${t.color};animation-delay:${0.6 + i * 0.15}s"><b>${esc(t.name)}</b><span>${esc(t.players.join(' · ')) || '&nbsp;'}</span></div>`).join('')}</div>
+    <div class="house-rules"><span>Slap the table to buzz in</span><span>Answer in the form of a question</span><span>Wrong answers lose points</span></div>
     <button class="btn primary big ctrl" data-act="continue">Let's play! ▶</button></div>`;
 }
 function renderRoundEnd() {
@@ -676,14 +723,22 @@ function renderFinalIntro() {
     <div class="big-title">Final Round</div>
     <div class="round-note">Today's category is</div>
     <div class="final-cat">${esc(S.final.cat)}</div>
+    ${boostNote()}
     <div class="round-note" style="animation-delay:.9s">Each team: secretly write down a wager, from $0 up to your current score</div>
     <button class="btn primary big ctrl" data-act="continue">Enter the wagers ▶</button></div>`;
+}
+function boostNote() {
+  const b = S.final.boosted || [];
+  if (!b.length) return '';
+  const names = b.map(i => `<b style="color:${S.teams[i].color}">${esc(S.teams[i].name)}</b>`);
+  const list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
+  return `<div class="round-note boost-note" style="animation-delay:.7s">Everyone plays! ${list} ${b.length > 1 ? 'start' : 'starts'} the Final with ${money(S.final.boostAmt)}.</div>`;
 }
 function wagerRows() {
   return S.teams.map((t, i) => {
     const max = Math.max(0, t.score);
     return `<div class="wrow" style="--tc:${t.color}"><div class="n">${esc(t.name)}</div><div class="s">${money(t.score)}</div>
-      <div class="m">${max > 0 ? 'Can wager $0 to ' + money(max) : 'Score is $0 or less, so no wager'}</div>
+      <div class="m">${max > 0 ? 'Can wager $0 to ' + money(max) : 'Score is $0 or less, so no wager'}${(S.final.boosted || []).includes(i) ? ' (everyone-plays bonus)' : ''}</div>
       <div>${max > 0 ? `<input class="wager wager-input" data-t="${i}" type="text" inputmode="numeric" autocomplete="off" value="${esc((S.final.drafts || [])[i] || '')}" placeholder="$">` : '<b>$0</b>'}</div></div>`;
   }).join('');
 }
@@ -702,7 +757,7 @@ function renderFinalClue() {
     <div class="clue-head"><div class="ccat">Final Round · ${esc(F.cat)}</div><div class="cval"></div></div>
     <div class="timer ${F.clockDone ? 'done' : ''}"><div class="bar"></div><div class="secs"></div></div>
     <div class="clue-body"><div class="clue-text" style="font-size:${clueFont(F.clue.length)}px">${esc(F.clue)}</div></div>
-    <div class="clue-foot"><div class="actions ctrl" style="margin-bottom:40px">${btn}</div></div></div>`;
+    <div class="clue-foot"><div class="q-rule">Write your response in the form of a question</div><div class="actions ctrl" style="margin-bottom:40px">${btn}</div></div></div>`;
 }
 function renderFinalReveal() {
   const F = S.final;
@@ -783,7 +838,7 @@ function renderSetup() {
       ${boardHTML}</div></div>
     <div class="setup-foot">
       <div class="opt"><span class="lab">Clue timer</span><span class="seg">${[0, 10, 15, 20, 30].map(v => `<button class="${(prefs.timer | 0) === v ? 'on' : ''}" data-act="timer" data-v="${v}">${v ? v + 's' : 'Off'}</button>`).join('')}</span></div>
-      <div class="opt"><span class="lab">Colors</span><input type="color" data-field="board" value="${esc(prefs.board)}" title="Board color"><input type="color" data-field="accent" value="${esc(prefs.accent)}" title="Accent color"><button class="small-link" data-act="colorsReset">reset</button></div>
+      <div class="opt"><span class="lab">Colors</span><input type="color" data-field="board" value="${esc(prefs.board)}" title="Board color"><input type="color" data-field="accent" value="${esc(prefs.accent)}" title="Accent color"><button class="small-link" data-act="colors" data-v="envoy" title="Envoy navy and white">Envoy</button><button class="small-link" data-act="colors" data-v="gold" title="Classic quiz-show navy and gold">Gold</button></div>
       <div class="opt"><span class="lab">Logo</span><button class="btn small" data-act="logo">${logo ? 'Change' : 'Upload'}</button>${logo ? '<button class="small-link" data-act="logoRemove">remove</button>' : ''}</div>
       <span class="grow"></span>
       <button class="btn" data-act="printKey" ${ready() ? '' : 'disabled'} title="Print the clues and answers for this exact board">Answer key</button>
@@ -853,7 +908,7 @@ function showHelp() {
     <div><kbd>T</kbd></div><div>Restart the clue timer</div>
     <div><kbd>H</kbd></div><div>Hide or show host controls on the TV</div>
     <div><kbd>F</kbd> / <kbd>M</kbd></div><div>Full screen / mute sounds</div>
-  </div><p style="font-size:20px;opacity:.8;margin-top:22px">Tip: click "Host screen" to open a second window that shows every answer. Drag it to your laptop screen and put this window on the TV.</p>
+  </div><p style="font-size:20px;opacity:.8;margin-top:22px">Responses must be phrased as a question ("What is escrow?"). If not, press Shift+number to mark it wrong.<br>Tip: click "Host screen" to open a second window that shows every answer. Drag it to your laptop screen and put this window on the TV.</p>
   <div class="actions" style="justify-content:flex-end"><button class="btn primary" data-act="close">Got it</button></div>`);
 }
 
@@ -903,7 +958,7 @@ function consoleBody() {
     const c = S.cur, q = curClue(), cat = S.boards[c.round].cats[c.c];
     const btn = (i, ok) => { const dis = c.result != null || c.tried.includes(i) || (c.dd && i !== c.ddTeam); return `<button class="${ok ? 'ok' : 'no'}" data-act="${ok ? 'right' : 'wrong'}" data-t="${i}" ${dis ? 'disabled' : ''}>${ok ? '✓' : '✗'} ${esc(S.teams[i].name)}</button>`; };
     return `<div class="q"><div class="cat">${esc(cat.name)} · ${c.dd ? 'DAILY DOUBLE: ' + esc(S.teams[c.ddTeam].name) + ' wagered ' + money(c.wager) : money(q.value)}</div>
-      <div class="timer"><div class="bar"></div></div><div class="clue">${esc(q.clue)}</div><div class="ans">${esc(q.ans)}</div>${q.note ? `<div class="note">${esc(q.note)}</div>` : ''}</div>
+      <div class="timer"><div class="bar"></div></div><div class="clue">${esc(q.clue)}</div><div class="ans">${esc(q.ans)}</div>${q.note ? `<div class="note">${esc(q.note)}</div>` : ''}<div class="muted" style="margin-top:8px">Only accept it if it's phrased as a question.</div></div>
       <div class="row">${S.teams.map((t, i) => btn(i, true)).join('')}</div><div class="row">${S.teams.map((t, i) => btn(i, false)).join('')}</div>
       <div class="row">${c.revealed ? '<span class="muted">Answer is showing on the TV.</span>' : '<button data-act="reveal">Show answer on TV (no points)</button>'}<button class="p" data-act="next">Back to board</button><button data-act="undo">Undo</button><button data-act="timerRestart">Restart timer</button></div>`;
   }
@@ -1098,8 +1153,8 @@ function act(a, el) {
     case 'randomFinal': randomFinal(); savePrefs(); render(); break;
     case 'timer': prefs.timer = +d.v; savePrefs(); render(); break;
     case 'logo': $('#logoFile').click(); break;
-    case 'logoRemove': logo = null; store.del('logo'); render(); break;
-    case 'colorsReset': prefs.board = DEF_COLORS.board; prefs.accent = DEF_COLORS.accent; savePrefs(); render(); break;
+    case 'logoRemove': logo = null; store.del('logo'); prefs.logoPlate = null; savePrefs(); render(); break;
+    case 'colors': Object.assign(prefs, d.v === 'gold' ? GOLD_COLORS : DEF_COLORS); savePrefs(); render(); break;
     case 'printKey': printKey(); break;
     case 'printBank': printBank(); break;
     case 'console': openConsole(); break;
@@ -1220,7 +1275,7 @@ $('#logoFile').addEventListener('change', e => {
       const scale = Math.min(1, 800 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
       cv.width = Math.round(img.width * scale); cv.height = Math.round(img.height * scale);
       cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-      logo = cv.toDataURL('image/png'); store.set('logo', logo); render(); toast('Logo saved');
+      logo = cv.toDataURL('image/png'); store.set('logo', logo); checkLogo(logo, render); render(); toast('Logo saved');
     };
     img.onerror = () => toast('That file could not be read as an image');
     img.src = reader.result;
@@ -1233,6 +1288,7 @@ $('#logoFile').addEventListener('change', e => {
 /* ---------------- boot ---------------- */
 if (!prefs.cats[0].length && !prefs.cats[1].length) { randomizeRound(0); randomizeRound(1); }
 if (prefs.finalIdx < 0) randomFinal();
+if (logo && prefs.logoPlate == null) checkLogo(logo, render);
 savePrefs();
 fit();
 render();

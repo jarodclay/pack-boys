@@ -14,7 +14,8 @@ A quiz-show game for real estate lunch & learns. Everything lives in one file,
 2. On the setup screen:
    - Name the teams (2 to 4) and type the players' names (commas or one per line).
    - Pick 6 categories per round, or click **Pick 6 at random**.
-   - Optionally upload a logo and set the board and accent colors.
+   - Optionally upload a logo. A dark logo on a transparent background (like Envoy's navy logo) is put on a white plate automatically so it shows up on the dark screen.
+   - Colors default to Envoy navy, white and near-black. Click **Gold** next to the color pickers for the classic quiz-show gold, or **Envoy** to switch back.
 3. Click **Start game**, then press **F** for full screen.
 
 ### Getting it on the TV
@@ -27,7 +28,8 @@ A quiz-show game for real estate lunch & learns. Everything lives in one file,
 
 ### Scoring
 
-When a team slaps the desk, call on them and then:
+Responses must be phrased as a question ("What is escrow?"). If a team forgets, mark it wrong.
+Each clue has a 10-second timer (change it on the setup screen). When a team slaps the desk, call on them and then:
 
 | Key | What it does |
 |---|---|
@@ -45,7 +47,8 @@ Clicking works too: every team card has ✓ and ✗ buttons. The ☰ menu lets y
 fix any score, change who picks next, end a round early, or skip to the Final.
 
 - **Daily Doubles:** the team that picked it wagers up to its score, or up to the round's top value if that is higher. Only that team answers.
-- **Final Round:** each team with more than $0 wagers secretly (type the wagers on the Host screen, or in the masked boxes on the TV). Start the clock, then judge each team.
+- **Final Round:** everyone plays. A team at $0 or less is brought up to $500, or to $100 less than the lowest team with money if that is smaller, but never below $100. (If the lowest team has $100, both teams have $100.) The TV announces it, and Ctrl+Z takes it back.
+- Each team wagers secretly (type the wagers on the Host screen, or in the masked boxes on the TV). Start the 30-second clock, then judge each team.
 - The winning team gets a congratulations screen with fireworks, the team name, and its players.
 
 ### Four offices, four different games
