@@ -47,7 +47,16 @@ Clicking works too: every team card has ✓ and ✗ buttons. The ☰ menu lets y
 fix any score, change who picks next, end a round early, or skip to the Final.
 
 - **Daily Doubles:** the team that picked it wagers up to its score, or up to the round's top value if that is higher. Only that team answers.
-- **Final Round:** everyone plays. A team at $0 or less is brought up to $500, or to $100 less than the lowest team with money if that is smaller, but never below $100. (If the lowest team has $100, both teams have $100.) The TV announces it, and Ctrl+Z takes it back.
+- **Final Round:** everyone plays. A team at $0 or less is brought up to $500, or to $100 less than the lowest team with money if that is smaller. It never goes below $100, and never above what that lowest team has. The TV announces it, and Ctrl+Z takes it back.
+
+  | Lowest team with money | Team at $0 or less gets |
+  |---|---|
+  | $2,000 | $500 |
+  | $400 | $300 |
+  | $100 | $100 (tied) |
+  | $50 | $50 (tied) |
+  | No team has money | Every team gets $500 |
+
 - Each team wagers secretly (type the wagers on the Host screen, or in the masked boxes on the TV). Start the 30-second clock, then judge each team.
 - The winning team gets a congratulations screen with fireworks, the team name, and its players.
 

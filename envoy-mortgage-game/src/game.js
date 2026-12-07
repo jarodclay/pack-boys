@@ -502,7 +502,8 @@ function ddGo(el) {
 }
 
 /* House rule: everyone plays the Final. A team at $0 or less is brought up to $500, or to $100 less
-   than the lowest team that has money if that is smaller. Never below $100, and never above that team. */
+   than the lowest team that has money if that is smaller. Never below $100 and never above that team
+   (if it has $50, both have $50). If no team has money, everyone gets $500. */
 function finalBankroll() {
   const pos = S.teams.map(t => t.score).filter(v => v > 0);
   if (!pos.length) return 500;
