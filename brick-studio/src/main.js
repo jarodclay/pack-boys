@@ -433,7 +433,7 @@ function checkTab(panel, model, book, nav) {
     const item = (q, k) => {
       const pg = pageOfStep.get(q.step);
       return `<li class="ci-${q.level}"><span class="lv">${q.level === 'error' ? 'Problem' : 'Note'}</span>
-        <div><b>${esc(label[q.kind] || q.kind)}</b> <span class="muted small">step ${q.step + 1}${pg ? ` · page ${pg.n}` : ''}${q.until !== undefined ? ` · until step ${q.until + 1}` : ''}${q.physics ? ` · ${q.physics === 'falls' ? 'falls in the simulation' : 'rests in place in the simulation'}` : ''}</span><p>${esc(q.message)}</p></div>
+        <div><b>${esc(q.kind === 'floating' && q.physics === 'rests' ? 'Not clipped on' : label[q.kind] || q.kind)}</b> <span class="muted small">step ${q.step + 1}${pg ? ` · page ${pg.n}` : ''}${q.until !== undefined ? ` · until step ${q.until + 1}` : ''}${q.physics ? ` · ${q.physics === 'falls' ? 'falls in the simulation' : 'rests in place in the simulation'}` : ''}</span><p>${esc(q.message)}</p></div>
         <div class="acts"><button class="btn ghost sm" data-3d="${k}">Show in 3D</button>${pg ? `<button class="btn ghost sm" data-pg="${pg.n - 1}">Page ${pg.n}</button>` : ''}</div></li>`;
     };
     let all = false;

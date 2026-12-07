@@ -32,6 +32,12 @@ export async function runBuildCheck(model, { physics = true, onProgress, R } = {
       const m = q.parts.map(i => sim.moved.get(i)).find(Boolean);
       q.physics = m ? 'falls' : 'rests';
       if (q.kind === 'held') q.message += m ? ' In the simulation it falls off.' : ' In the simulation it stays put, resting on the pieces under it.';
+      else if (!m) {
+        // lying loose on smooth tiles or a ledge: gravity alone does not move it, a hand will
+        q.message = q.message
+          .replace(': it would fall off.', ': it only lies on the pieces under it (it stays put in the simulation) and comes off as soon as the model is picked up.')
+          .replace(': they would fall off together.', ': they only lie on the pieces under them (they stay put in the simulation) and come off as soon as the model is picked up.');
+      }
     }
     issues.push(...sim.issues);
   }
