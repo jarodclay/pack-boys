@@ -1,0 +1,83 @@
+# Envoy Mortgage Showdown
+
+A quiz-show game for real estate lunch & learns. Everything lives in one file,
+**`Envoy-Mortgage-Showdown.html`**. It needs no internet and nothing to install.
+
+- Round One: 6 categories × 5 clues ($200–$1,000), 1 Daily Double
+- Double Round: 6 categories × 5 clues ($400–$2,000), 2 Daily Doubles
+- Final Round: one clue, with secret wagers
+- The question bank has 30 categories per round with 10 clues each (two per dollar value), plus 10 Final Round clues, for 610 clues in all. Each game deals a different board.
+
+## Running a game
+
+1. Copy `Envoy-Mortgage-Showdown.html` to the laptop and open it in **Chrome or Edge**.
+2. On the setup screen:
+   - Name the teams (2 to 4) and type the players' names (commas or one per line).
+   - Pick 6 categories per round, or click **Pick 6 at random**.
+   - Optionally upload a logo and set the board and accent colors.
+3. Click **Start game**, then press **F** for full screen.
+
+### Getting it on the TV
+
+- **Simplest:** cast the browser tab (Chrome menu → Cast… → Cast tab) and run the game from the laptop.
+- **Best:** connect the TV as a second display (HDMI or screen mirroring set to *Extend*). Drag the game window to the TV and press **F**.
+  - Then click **Host screen** (on setup, or in the ☰ menu during the game) and keep that window on the laptop.
+  - It shows every answer, which tile hides each Daily Double, scoring buttons, and private Final Round wager boxes.
+  - The two windows stay linked even if either one is refreshed. If the pop-up is blocked, open the same file in a new window and add `#host` to the end of the address.
+
+### Scoring
+
+When a team slaps the desk, call on them and then:
+
+| Key | What it does |
+|---|---|
+| **1 2 3 4** | That team got it right: add the clue's value. They pick next. |
+| **Shift + 1–4** (or **Q W E R**) | That team got it wrong: subtract the value. Other teams can still try. |
+| **Space** | Nobody got it: show the answer, no points. |
+| **Enter** | Show the answer, then go back to the board. |
+| **Esc** | Back to the board. |
+| **Ctrl + Z** | Undo the last score change. |
+| **T** | Restart the clue timer. |
+| **H** | Hide or show the host buttons on the TV. |
+| **F / M / ?** | Full screen / sound on or off / help. |
+
+Clicking works too: every team card has ✓ and ✗ buttons. The ☰ menu lets you
+fix any score, change who picks next, end a round early, or skip to the Final.
+
+- **Daily Doubles:** the team that picked it wagers up to its score, or up to the round's top value if that is higher. Only that team answers.
+- **Final Round:** each team with more than $0 wagers secretly (type the wagers on the Host screen, or in the masked boxes on the TV). Start the clock, then judge each team.
+- The winning team gets a congratulations screen with fireworks, the team name, and its players.
+
+### Four offices, four different games
+
+- The game remembers which categories and clues were used, so **Pick 6 at random** and the Final Round picker favor ones not seen yet.
+- After each game, the next game's categories are already picked from fresh ones.
+- To start over, use the **Clear "used" history** link next to the round tabs on the setup screen. It appears once a game has been played.
+- Games save automatically. If the page is refreshed or the laptop sleeps, reopen the file and click **Resume**.
+
+### Printing
+
+- **Answer key** prints the current board with all answers and Daily Doubles marked.
+- **All questions** prints the whole bank.
+- `QUESTION-BANK.md` has the same list for reviewing ahead of time.
+
+## Changing the questions
+
+The clues live in `src/`:
+
+- `src/bank-r1.js`: Round One categories
+- `src/bank-r2.js`: Double Round categories
+- `src/bank-final.js`: Final Round clues
+
+Each category needs exactly 10 clues, written as `["clue", "correct response", "optional host note"]`,
+two per dollar value from easiest to hardest. After editing, rebuild the game file with Node.js:
+
+```bash
+node build.js
+```
+
+This rewrites `Envoy-Mortgage-Showdown.html` and `QUESTION-BANK.md`. It also checks the bank and
+lists any category that doesn't have 10 clues.
+
+The game code is in `src/game.js`, the look is in `src/styles.css`, and the page shell is `src/index.html`.
+Fonts (Oswald and Montserrat, both under the SIL Open Font License) are embedded so the game looks the same offline.
