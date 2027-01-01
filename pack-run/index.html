@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Pack Boys road race</title>
-<meta name="claude:search" content="A 2027 running log for three people, drawn as a road race on a clean map of central and eastern North Carolina. Each person picks their wolf and types in how far they ran, and the wolf moves that many miles along a real driving loop between Holly Springs, Lowland and Wilmington. Shows who leads, weekly miles, streaks, badges, the next town and an editable run log. A virtual running challenge and mileage tracker.">
+<meta name="claude:search" content="A 2027 running log for three people, drawn as a road race on a clean map of central and eastern North Carolina. Each person picks their wolf and types in how far they ran, and the wolf moves that many miles along a real driving loop between Holly Springs, Lowland and Wilmington. Tapping a runner opens their year to date, month by month, with a calendar of daily and weekly miles. Has light and dark modes and an editable run log. A virtual running challenge and mileage tracker.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=National+Park:wght@400;600;800&family=Overpass:wght@400;600;800&display=swap">
 <style>
@@ -10,6 +10,7 @@
 --pine:light-dark(#12393b,#071a1d);--red:light-dark(#d23a22,#ff7a5c);--onred:light-dark(#fff,#2a0b04);
 --sea:light-dark(#9fd3d6,#0a2f38);--land:light-dark(#efe6d6,#1a4145);--nc:light-dark(#fffaf0,#235157);--edge:light-dark(#7bb9bd,#2f6a72);--road:light-dark(#8b9a97,#7fa3a5)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-mode=light]{color-scheme:light}:root[data-mode=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 'National Park',Overpass,system-ui,sans-serif;overflow-x:clip}
 .in{max-width:1240px;margin:auto}
@@ -23,12 +24,12 @@ button{cursor:pointer}
 [hidden]{display:none!important}
 
 .hero{position:relative;background:var(--sea)}
-#map{display:block;width:100%;height:clamp(470px,62vw,680px)}
+#map{display:block;width:100%;height:clamp(480px,68vw,760px)}
 #map text{font-weight:600;font-size:14px;fill:var(--ink);paint-order:stroke;stroke:var(--nc);stroke-width:4px;stroke-linejoin:round}
 #map .stop{font-weight:800;font-size:17px}#map .town{fill:var(--soft)}
 #map .tag{font-size:15px;font-weight:800;stroke:none}
-.top{padding:20px max(5vw,16px) 16px;background:var(--bg);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 32px}
-.total{font-size:18px;font-weight:600}
+.top{padding:20px max(5vw,16px) 16px;background:var(--bg);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 32px}
+.total{font-size:18px;font-weight:600;flex-basis:100%}
 .go{animation:lope .38s ease-in-out 6 alternate}@keyframes lope{to{transform:translateY(-9px)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
@@ -48,14 +49,29 @@ form input[type=text],form input[type=date],form select{width:100%;height:48px;b
 .msg{min-height:26px;margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
 @media(max-width:860px){form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}form fieldset,.act{grid-column:1/-1}.act .main{width:100%}}
 
+#map [data-w]{cursor:pointer}
+.seg{display:flex;border:2px solid var(--line);border-radius:10px;padding:2px}.seg label{position:relative;display:grid;place-items:center;min-height:40px;padding:0 14px;border-radius:7px;font-size:15px;font-weight:600;cursor:pointer}
+.seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.seg label:has(:checked){background:var(--ink);color:var(--bg)}.seg label:has(:focus-visible){outline:3px solid var(--red);outline-offset:2px}
 .packs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-.packs article{padding:clamp(24px,3vw,44px) max(2.4vw,16px);background:var(--b);color:var(--t)}
-.packs svg{width:130px;display:block;margin-bottom:10px}
-.packs input{width:100%;background:none;border:0;border-bottom:2px dashed currentColor;border-radius:0;font-size:24px;font-weight:800;padding:0}
-.big{font-size:clamp(38px,5vw,56px);font-weight:800;line-height:1.1;margin-top:12px}.big small{font-size:20px}
-dl{margin:10px 0 0;display:grid;grid-template-columns:1fr auto;gap:4px 10px}dd{margin:0;font-weight:800;text-align:right}
-.bdg{margin-top:16px;font-weight:600}
-@media(max-width:640px){.packs{grid-template-columns:1fr}.packs article{position:relative;padding-inline:max(5vw,16px)}.packs svg{position:absolute;right:16px;top:16px;width:104px}.packs input{width:calc(100% - 124px)}}
+.packs button{display:grid;grid-template-columns:96px minmax(0,1fr);gap:2px 16px;align-items:center;text-align:left;border:0;border-radius:0;padding:20px max(2vw,16px);background:var(--b);color:var(--t);line-height:1.35}
+.packs button:focus-visible{outline-offset:-5px;outline-color:currentColor}.packs svg{width:96px;grid-row:span 4}
+.packs b{font-size:22px;font-weight:800;overflow-wrap:anywhere}.packs strong{font-size:32px;line-height:1.1;font-weight:800}.packs strong small{font-size:17px}.packs span{font-size:15px}
+@media(max-width:900px){.packs button{grid-template-columns:minmax(0,1fr);align-content:start}.packs svg{grid-row:auto}}
+@media(max-width:600px){.packs{grid-template-columns:1fr}.packs button{grid-template-columns:96px minmax(0,1fr);align-items:center}.packs svg{grid-row:span 4}}
+dialog{width:min(720px,100%);max-width:100%;max-height:100%;border:0;padding:0;background:var(--bg);color:var(--ink);border-radius:14px}dialog::backdrop{background:#04161ab3}
+@media(max-width:600px){dialog{width:100%;height:100%;border-radius:0}}
+.dh{background:var(--b);color:var(--t);padding:18px 20px 20px;display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:0 16px;align-items:end}
+.dh label{font-size:15px;grid-column:1/-1}.dh input{width:100%;background:none;border:0;border-bottom:2px dashed currentColor;border-radius:0;font-size:28px;font-weight:800;padding:0}
+#dw{grid-row:2/4;grid-column:2}.dh svg{width:120px;display:block}.ytd{font-weight:600;margin-top:10px}.ytd b{font-size:46px;line-height:1.1;font-weight:800}
+.db{padding:20px}.db h3{font-size:22px;font-weight:800;margin-bottom:8px}
+.months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;margin-bottom:24px}
+.months button{display:grid;grid-template-rows:20px 110px 24px;justify-items:center;align-items:end;padding:6px 0;border:0;background:none;font-size:13px;font-weight:600}
+.months i{width:72%;min-height:3px;border-radius:4px 4px 0 0;background:var(--road)}.months [aria-pressed=true]{background:var(--ink);color:var(--bg)}.months [aria-pressed=true] i{background:var(--red)}
+.cal{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;text-align:center}.cal th{font-size:13px;font-weight:600;color:var(--soft)}
+.cal td{height:54px;background:var(--nc);border:1px solid var(--line);border-radius:6px;padding:3px 0;font-size:13px;line-height:1.3;vertical-align:top}.cal td b{display:block;font-size:15px}
+.cal .ran{background:#a92c17;border-color:#a92c17;color:#fff}.cal .no{background:none;border-color:transparent}.cal .wk{background:none;border-color:transparent;vertical-align:middle;font-weight:800;font-size:15px}
+dl{margin:20px 0 0;display:grid;grid-template-columns:1fr auto;gap:4px 10px}dd{margin:0;font-weight:800;text-align:right}.bdg{margin-top:14px;font-weight:600}
+#shut{position:sticky;bottom:12px;width:100%;margin-top:20px;background:var(--bg);border:2px solid var(--ink);font-weight:800}
 .runs{list-style:none;padding:0;margin:20px 0 0}
 .runs li{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:center;border-top:1px solid var(--line);padding:4px 0}
 .runs b{overflow-wrap:anywhere}
@@ -63,8 +79,10 @@ dl{margin:10px 0 0;display:grid;grid-template-columns:1fr auto;gap:4px 10px}dd{m
 footer{color:var(--soft);font-size:15px;padding:0 max(5vw,16px) 36px}
 </style></head><body>
 
-<header class="top"><h1>Pack Boys road race</h1><p class="total" id="lead">445 miles around eastern North Carolina</p></header>
-<div class="hero"><svg id="map" role="img" aria-label="Map of the race loop from Holly Springs to Lowland and Wilmington, with each runner's position"></svg></div>
+<header class="top"><h1>Pack Boys road race</h1><div class="seg" role="radiogroup" aria-label="Color mode"><label><input type="radio" name="mode" id="m-auto" value="" checked>Auto</label><label><input type="radio" name="mode" id="m-light" value="light">Light</label><label><input type="radio" name="mode" id="m-dark" value="dark">Dark</label></div><p class="total" id="lead">445 miles around eastern North Carolina</p></header>
+<div class="hero"><svg id="map" role="group" aria-label="Map of the race loop from Holly Springs to Lowland and Wilmington, with each runner's position"></svg></div>
+
+<section class="packs" id="packs" aria-label="Standings"></section>
 
 <section class="band log"><div class="in">
 <form id="f" novalidate>
@@ -76,10 +94,13 @@ footer{color:var(--soft);font-size:15px;padding:0 max(5vw,16px) 36px}
 <div class="msg"><span id="say" role="status">Calling the pack…</span><button class="ghost" id="undo" type="button" hidden>Undo</button><button class="ghost" id="cancel" type="button" hidden>Cancel edit</button></div>
 </div></section>
 
-<section aria-labelledby="ph"><div class="band" style="padding-bottom:24px"><div class="in"><h2 id="ph">Who leads the pack?</h2><p class="sub" id="ts"></p></div></div><div class="packs" id="packs"></div></section>
 
-<section class="band"><div class="in"><h2>Every run</h2><p class="sub" id="none">No runs yet. The first one starts the race.</p><ol class="runs" id="runs"></ol><button class="ghost" id="more" type="button" hidden>Show all runs</button></div></section>
+
+<section class="band"><div class="in"><h2>Every run</h2><p class="sub" id="ts"></p><p class="sub" id="none">No runs yet. The first one starts the race.</p><ol class="runs" id="runs"></ol><button class="ghost" id="more" type="button" hidden>Show all runs</button></div></section>
 <footer><div class="in">Driving distances are computed from Overture Maps and OpenStreetMap road data and are approximate. <span id="where"></span></div></footer>
+
+<dialog id="dlg" aria-labelledby="dn"><div class="dh" id="dh"><label for="nm" id="dn">Runner (tap the name to change it)</label><input id="nm" maxlength="18" autocomplete="off"><p class="ytd"><b id="ytd"></b> miles in 2027</p><div id="dw"></div></div>
+<div class="db"><h3>Month by month</h3><div class="months" id="months"></div><h3 id="mh"></h3><table class="cal" id="cal"></table><dl id="dl"></dl><p class="bdg" id="bdg"></p><button id="shut" type="button">Back to the map</button></div></dialog>
 
 <script>{
 const YEAR=2027,Y0=YEAR+'-01-01',Y1=YEAR+'-12-31',$=i=>document.getElementById(i);
@@ -120,7 +141,7 @@ const say=(t,u)=>{$('say').textContent=t;undoFn=u||null;$('undo').hidden=!u};
 
 // ---- static pieces
 $('who').innerHTML=W.map((w,i)=>`<label><input type="radio" name="who" id="w-${w.id}" value="${w.id}"${i?'':' checked'}><span></span></label>`).join('');
-$('packs').innerHTML=W.map(w=>`<article id="p-${w.id}" style="--b:${w.b};--t:${w.t}">${wolf(w)}<input id="n-${w.id}" maxlength="18" autocomplete="off" aria-label="Name of wolf ${w.id.toUpperCase()}"><p class="big"></p><p class="gap"></p><p class="nx"></p><dl></dl><p class="bdg"></p></article>`).join('');
+$('packs').innerHTML=W.map(w=>`<button type="button" id="p-${w.id}" data-w="${w.id}" style="--b:${w.b};--t:${w.t}">${wolf(w)}<b></b><strong></strong><span class="gap"></span><span class="nx"></span></button>`).join('');
 
 function streak(rs){const s=new Set(rs.map(r=>week(r.d)));let w=week(today()),n=0;if(!s.has(w))w--;while(s.has(w)){n++;w--}return n}
 const totals=()=>W.map(w=>({w,t:sum(inYear().filter(r=>r.r===w.id))}));
@@ -134,7 +155,7 @@ function draw(hop){
  let o=`<path d="${poly(GEO.land)}" fill="var(--land)" fill-rule="evenodd"/><path d="${poly(GEO.nc)}" fill="var(--nc)" stroke="var(--edge)" stroke-width="1" fill-rule="evenodd"/>`;
  const line=(d,c,k)=>`<path d="M${d}" fill="none" style="stroke:${c}" stroke-width="${k}" stroke-linejoin="round" stroke-linecap="round"/>`;
  o+=line(str(GEO.route),'var(--road)',5)+line(str(GEO.route),'var(--nc)',1.5);
- order.forEach((q,i)=>{if(q.m>0)o+=line(done(q.w.dir,q.m),q.w.c,[10,6.5,3][i])});
+ order.forEach((q,i)=>{if(q.m>0)o+=line(done(q.w.dir,q.m),q.w.c,[9,6,3][i])});
  const small=w<600,boxes=[],hit=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
  // stops
  for(const[n,g,dx,dy,an]of[['Holly Springs',GEO.route[0],0,25,'start'],['Lowland',at(GEO.legs[0]),0,-14,'end'],['Wilmington',at(GEO.legs[0]+GEO.legs[1]),0,27,'middle']]){
@@ -148,7 +169,7 @@ function draw(hop){
    if(b[0]>6&&b[1]>6&&b[2]<w-6&&b[3]<H-6&&!boxes.some(z=>hit(b,z)))best=b}if(best)break}
   const b=best||[x-tw/2,y-h-10,x+tw/2,y-10],cx=(b[0]+b[2])/2;boxes.push(b);
   o+=`<path d="M${x} ${y}L${cx} ${b[3]-12}" style="stroke:${q.w.c}" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="6" style="fill:${q.w.c}" stroke="#fff" stroke-width="2"/>`;
-  pins+=`<g${hop===q.w.id?' class="go"':''}><rect x="${b[0]}" y="${b[3]-25}" width="${tw}" height="25" rx="6" fill="${q.w.k}"/><text class="tag" x="${cx}" y="${b[3]-7}" text-anchor="middle" style="fill:#fff">${esc(label)}</text><g transform="translate(${cx-ww/2} ${b[1]-2})${q.w.dir>0?'':` translate(${ww} 0) scale(-1 1)`}">${wolf(q.w).replace('<svg ',`<svg width="${ww}" height="${wh}" `)}</g></g>`;
+  pins+=`<g data-w="${q.w.id}" tabindex="0" role="button" aria-label="${esc(label)}, open their year"${hop===q.w.id?' class="go"':''}><rect x="${b[0]}" y="${b[3]-25}" width="${tw}" height="25" rx="6" fill="${q.w.k}"/><text class="tag" x="${cx}" y="${b[3]-7}" text-anchor="middle" style="fill:#fff">${esc(label)}</text><g transform="translate(${cx-ww/2} ${b[1]-2})${q.w.dir>0?'':` translate(${ww} 0) scale(-1 1)`}">${wolf(q.w).replace('<svg ',`<svg width="${ww}" height="${wh}" `)}</g></g>`;
  }
  // small towns only where there is room
  for(const[n,m]of[...STOPS,['Raleigh']]){if(n==='Lowland'||n==='Wilmington')continue;const[x,y]=P(n==='Raleigh'?[-78.64,35.78]:at(m)),L=n.length*7.6;
@@ -160,20 +181,15 @@ function render(){
  for(const{w,rs,t}of by){
   const n=name(w.id);
   $('w-'+w.id).nextElementSibling.textContent=n;
-  const p=$('p-'+w.id),inp=$('n-'+w.id);if(document.activeElement!==inp)inp.value=n;
-  p.querySelector('.big').innerHTML=fmt(t)+' <small>miles</small>';
+  const p=$('p-'+w.id);p.querySelector('b').textContent=n;
+  p.querySelector('strong').innerHTML=fmt(t)+' <small>miles</small>';
   const first=by.filter(b=>b.t===max),lead=t===max;
   p.querySelector('.gap').textContent=!max?'Waiting for a first run':lead?first.length>1?'Tied for the lead':'Leads the pack by '+fmt(Math.round((t-rank[1].t)*100)/100)+' mi':fmt(Math.round((max-t)*100)/100)+' mi behind '+(first.length>1?'the leaders':name(first[0].w.id));
   const[sn,sm]=ahead(w,t),lap=Math.floor(t/LOOP+1e-9);p.querySelector('.nx').textContent=(lap?'Lap '+(lap+1)+'. ':'')+(t?fmt(Math.round((sm-t)*100)/100)+' mi to '+sn:'Heading for '+(w.dir>0?'Lowland':'Wilmington')+' first');
-  const wk=sum(rs.filter(r=>week(r.d)===week(now))),s=streak(rs);
-  p.querySelector('dl').innerHTML=[['This week',fmt(wk)+' mi'],['Longest run',fmt(Math.max(0,...rs.map(r=>r.mi)))+' mi'],['Runs',rs.length],['Weeks in a row',s]].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
-  const got=BADGES.filter(b=>t>=b[1]).map(b=>b[0]),nx=BADGES.find(b=>t<b[1]);
-  p.querySelector('.bdg').textContent=(got.length?'Earned: '+got.join(', ')+'. ':'')+(nx?'Next badge: '+nx[0]+(t?', '+fmt(Math.round((nx[1]-t)*100)/100)+' mi to go.':'.'):'');
  }
- $('ph').textContent=!max?'Who leads the pack?':rank[0].t===rank[1].t?'The lead is tied':name(rank[0].w.id)+' leads the pack';
  $('lead').textContent=!max?'445 miles around eastern North Carolina':rank[0].t===rank[1].t?'Tied for first at '+fmt(max)+' miles':name(rank[0].w.id)+' is in first with '+fmt(max)+' miles';
  const left=Math.max(1,num(Y1)-Math.max(num(now),num(Y0))+1);
- $('ts').textContent=`One loop is ${fmt(Math.round(LOOP))} miles. `+(max<LOOP?`Getting home by December 31 takes about ${fmt(Math.round((LOOP-max)/(left/7)*10)/10)} miles a week${max?' for the leader':''}. `:'')+'Tap a name to change it.';
+ $('ts').textContent=`One loop is ${fmt(Math.round(LOOP))} miles. `+(max<LOOP?`Getting home by December 31 takes about ${fmt(Math.round((LOOP-max)/(left/7)*10)/10)} miles a week${max?' for the leader':''}. `:'');
  const sorted=[...ys].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.at-b.at);
  // log
  const list=[...sorted].reverse(),show=all?list:list.slice(0,20);
@@ -181,8 +197,25 @@ function render(){
  $('runs').replaceChildren(...show.map(r=>{const li=document.createElement('li'),e=(t,x)=>{const k=document.createElement(t);k.textContent=x;return k},d=document.createElement('div'),n=name(r.r);
   for(const[t,fn]of[['Edit',()=>edit(r)],['Delete',()=>del(r)]]){const b=e('button',t);b.type='button';b.className='ghost';b.setAttribute('aria-label',`${t} ${n}, ${fmt(r.mi)} miles, ${nice(r.d)}`);b.onclick=fn;d.append(b)}
   li.append(e('b',n),e('span',fmt(r.mi)+' mi'),e('span',nice(r.d)),d);return li}));
- draw();
+ draw();person();
 }
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],LONG=['January','February','March','April','May','June','July','August','September','October','November','December'];
+let open=null,month=0;
+function person(){ // one runner's year: months, then a calendar with days and week totals
+ if(!open)return;const w=W.find(x=>x.id===open),rs=inYear().filter(r=>r.r===open),t=sum(rs),now=today();
+ $('dh').style.cssText=`--b:${w.b};--t:${w.t}`;$('dw').innerHTML=wolf(w);if(document.activeElement!==$('nm'))$('nm').value=name(open);$('ytd').textContent=fmt(t);
+ const by=MON.map((_,i)=>sum(rs.filter(r=>+r.d.slice(5,7)===i+1))),top=Math.max(1,...by);
+ if(!$('months').children.length)$('months').innerHTML=MON.map((m,i)=>`<button type="button" data-m="${i}"><span></span><i></i><span>${m}</span></button>`).join('');
+ [...$('months').children].forEach((b,i)=>{b.firstChild.textContent=by[i]?Math.round(by[i]*(by[i]<10?10:1))/(by[i]<10?10:1):'';b.children[1].style.height=by[i]/top*100+'%';b.setAttribute('aria-pressed',i===month);b.setAttribute('aria-label',`${LONG[i]}, ${fmt(by[i])} miles`)});
+ $('mh').textContent=`${LONG[month]}: ${fmt(by[month])} miles`;
+ const pre=YEAR+'-'+pad(month+1)+'-',n=new Date(Date.UTC(YEAR,month+1,0)).getUTCDate(),off=(num(pre+'01')+3)%7;let o='<tr>'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun','Week'].map(d=>`<th scope="col">${d}</th>`).join('')+'</tr>';
+ for(let d=1-off;d<=n;d+=7){const wk=rs.filter(r=>week(r.d)===week(pre+"01")+Math.round((d-1+off)/7));o+='<tr>';for(let k=d;k<d+7;k++){if(k<1||k>n){o+='<td class="no"></td>';continue}const a=rs.filter(r=>r.d===pre+pad(k)),m=sum(a);o+=`<td${m?' class="ran"':''}>${k}${m?`<b>${fmt(m)}</b>`:''}</td>`}o+=`<td class="wk">${wk.length?fmt(sum(wk)):''}</td></tr>`}
+ $('cal').innerHTML=o;
+ $('dl').innerHTML=[['This week',fmt(sum(rs.filter(r=>week(r.d)===week(now))))+' mi'],['Longest run',fmt(Math.max(0,...rs.map(r=>r.mi)))+' mi'],['Runs',rs.length],['Weeks in a row',streak(rs)]].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
+ const got=BADGES.filter(b=>t>=b[1]).map(b=>b[0]),nx=BADGES.find(b=>t<b[1]);$('bdg').textContent=(got.length?'Earned: '+got.join(', ')+'. ':'')+(nx?'Next badge: '+nx[0]+(t?', '+fmt(Math.round((nx[1]-t)*100)/100)+' mi to go.':'.'):'');
+}
+function show(id,m){open=id;month=m??(today()<Y0?0:today()>Y1?11:+today().slice(5,7)-1);person();if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0;$('shut').focus({preventScroll:true})}
+function setMode(m){$('m-'+(m||'auto')).checked=true;if(m)document.documentElement.dataset.mode=m;else delete document.documentElement.dataset.mode}
 
 // ---- storage: shared database when hosted, this browser when opened as a plain file
 const KEY='pack-run-2027';
@@ -196,7 +229,7 @@ function cloudDb(d){return{start(){
   d.collection('runners').onSnapshot(q=>{names={};for(const x of q.docs){const n=x.data()?.name;if(typeof n==='string'&&n.trim())names[x.id]=n.trim().slice(0,18)}render()},()=>{})},
  setRun:r=>d.doc('runs/'+r.id).set(body(r)),delRun:id=>d.doc('runs/'+id).delete(),setName:(id,name)=>d.doc('runners/'+id).set({name})}}
 const why=e=>e?.code==='invalid_argument'?"You can see this pack but can't change it. Ask the owner to make you an Editor.":"That didn't save. Check your connection and try again.";
-const gate=()=>{$('save').disabled=!ready||busy;for(const w of W)$('n-'+w.id).disabled=!ready};
+const gate=()=>{$('save').disabled=!ready||busy;$('nm').disabled=!ready};
 const hello=()=>{if(!editing)say(today()<Y0?'Counting starts January 1, 2027.':'')};
 
 // ---- actions
@@ -223,20 +256,26 @@ $('cancel').onclick=()=>{reset();say('')};
 $('day').onchange=()=>dayEdited=true;
 $('unit').onchange=()=>{try{localStorage.setItem(KEY+'-unit',$('unit').value)}catch{}};
 $('more').onclick=()=>{all=true;render()};
-for(const w of W){const i=$('n-'+w.id);i.onkeydown=e=>{if(e.key==='Enter')i.blur()};i.onchange=async()=>{const n=i.value.trim();if(!n||n===name(w.id))return render();if(!await act(()=>db.setName(w.id,n)))i.value=name(w.id)}}
+{const i=$('nm');i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i.blur()}};i.onchange=async()=>{const id=open,n=i.value.trim();if(!id)return;if(!n||n===name(id)){i.value=name(id);return}if(!await act(()=>db.setName(id,n)))i.value=name(id)}}
+$('packs').onclick=$('map').onclick=e=>{const b=e.target.closest('[data-w]');if(b)show(b.dataset.w)};
+$('map').onkeydown=e=>{const b=e.target.closest('[data-w]');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();show(b.dataset.w)}};
+$('months').onclick=e=>{const b=e.target.closest('[data-m]');if(b){month=+b.dataset.m;person()}};
+$('shut').onclick=()=>$('dlg').close();$('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};$('dlg').onclose=()=>open=null;
+document.querySelectorAll('[name=mode]').forEach(i=>i.onchange=()=>{setMode(i.value);try{localStorage.setItem(KEY+'-mode',i.value)}catch{}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dayEdited){$('day').value=today();render()}});
 
 async function start(s){
  s=s||{};$('day').min=Y0;$('day').max=Y1;$('day').value=today();
  try{$('unit').value=localStorage.getItem(KEY+'-unit')==='km'?'km':'mi'}catch{}
  if(s.who){$('w-'+s.who).checked=true;$('mi').value=s.mi;$('unit').value=s.unit;dayEdited=s.de;if(s.de)$('day').value=s.day;if(s.ed)setEdit(s.ed)}
- render();gate();
+ try{const m=localStorage.getItem(KEY+'-mode');if(m==='light'||m==='dark')setMode(m)}catch{}
+ render();gate();if(s.open)show(s.open,s.month);
  if(!window.claude?.use){db=localDb();$('where').textContent='Runs are saved in this browser only.';db.start();gate();return hello()}
  const d=await window.claude.use('db').catch(()=>null);
  if(!d)return say('Sign in to Claude to see and log runs.');
  db=cloudDb(d);$('where').textContent='Runs are shared with everyone who can open this page.';db.start();
 }
 const ro=new ResizeObserver(()=>draw());ro.observe($('map'));
-const hot=window.claude?.hot;hot?.snapshot?.(()=>({who:who(),mi:$('mi').value,unit:$('unit').value,day:$('day').value,de:dayEdited,ed:editing}));
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({who:who(),mi:$('mi').value,unit:$('unit').value,day:$('day').value,de:dayEdited,ed:editing,open,month}));
 if(hot?.ready)hot.ready(start);else start(hot?.data);
 }</script></body></html>
