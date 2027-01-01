@@ -1,6 +1,6 @@
 # Pack Boys road race
 
-A 2027 running log for three people. Each runner's miles move their wolf along a
+A 2027 running log for three people. Each runner's miles extend their colored line along a
 445-mile driving loop: Holly Springs, Lowland, Wilmington and home. Runner 1 goes
 to Lowland first; Runners 2 and 3 go to Wilmington first.
 
