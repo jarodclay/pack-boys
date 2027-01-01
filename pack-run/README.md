@@ -1,8 +1,11 @@
 # Pack Boys road race
 
 A 2027 running log for three people. Each runner's miles extend their colored line along a
-445-mile driving loop: Holly Springs, Lowland, Wilmington and home. Runner 1 goes
+444-mile driving loop: Holly Springs, Lowland, Wilmington and home. Runner 1 goes
 to Lowland first; Runners 2 and 3 go to Wilmington first.
+
+A run slower than 15:00 a mile (`LIMIT` in `index.html`) stays in the log in gray but
+does not count.
 
 Everything is in `index.html`, with no build step. Opened as a file, it saves runs
 in that browser only. Published as a Claude artifact with the `db` capability, it
